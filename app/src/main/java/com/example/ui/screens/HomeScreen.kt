@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -121,21 +123,37 @@ fun HomeScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        palette.backgroundTop,
+                        palette.backgroundTop.copy(alpha = 0.96f),
                         palette.backgroundMid,
-                        palette.backgroundBottom,
-                        palette.backgroundTop
+                        palette.backgroundBottom
                     )
                 )
             )
     ) {
+        // نور ملایم در بالای صفحه برای حس روشن‌تر و شفاف‌تر بودن
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            palette.primaryAccent.copy(alpha = 0.14f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .widthIn(max = 600.dp)
                 .align(Alignment.TopCenter)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             HomeHeaderBar(
@@ -145,7 +163,7 @@ fun HomeScreen(
                 onOpenSettings = onOpenSettings
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             AnnouncementBar(
                 isVisible = uiState.isAnnouncementVisible,
@@ -154,7 +172,7 @@ fun HomeScreen(
                 onRestore = onRestoreAnnouncement
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             SelectedServerCard(
                 server = uiState.selectedServer,
@@ -168,7 +186,7 @@ fun HomeScreen(
                 onQuickTestPing = { onTestServerPing(uiState.selectedServerId) }
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             MetallicConnectOrb(
                 connectionStatus = uiState.connectionStatus,
@@ -176,7 +194,7 @@ fun HomeScreen(
                 onToggleConnect = onToggleConnect
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             ActiveConfigReadyLine(
                 serverName = uiState.selectedServer.serverName,
@@ -203,7 +221,7 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             TrafficGraphCard(
                 samples = uiState.trafficHistory,
@@ -234,7 +252,7 @@ fun HomeScreen(
                 onToggleSound = onToggleSoundEffects
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -243,7 +261,7 @@ fun HomeScreen(
                 InstagramCornerIconButton()
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
         }
 
         if (uiState.isServerSheetVisible) {
@@ -329,8 +347,8 @@ private fun InstagramCornerIconButton(
             )
             .testTag("instagram_badge_x3zirk"),
         shape = RoundedCornerShape(11.dp),
-        color = GunmetalSurface.copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, SilverEdgeBorder.copy(alpha = 0.7f))
+        color = GunmetalSurface.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, SilverEdgeBorder.copy(alpha = 0.75f))
     ) {
         Box(contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(
@@ -376,14 +394,14 @@ private fun ActiveConfigReadyLine(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("active_config_ready_line"),
-        shape = RoundedCornerShape(10.dp),
-        color = SteelCardSurface.copy(alpha = 0.72f),
-        border = BorderStroke(0.8.dp, SubtleSteelBorder)
+        shape = RoundedCornerShape(12.dp),
+        color = SteelCardSurface.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, SilverEdgeBorder.copy(alpha = 0.45f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -424,13 +442,17 @@ private fun HomeHeaderBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(CarbonBlack)
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(BrushedSteelElevated, CarbonBlack)
+                        )
+                    )
                     .border(
                         width = 1.2.dp,
                         color = SilverEdgeBorder,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(13.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -481,7 +503,7 @@ private fun HomeHeaderBar(
                     Text(
                         text = if (killSwitchEnabled) "Kill Switch فعال" else "حالت استاندارد",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MutedSteelText,
+                        color = BrushedAluminum,
                         fontSize = 11.sp
                     )
                 }
@@ -495,10 +517,10 @@ private fun HomeHeaderBar(
             IconButton(
                 onClick = onOpenSpeedTest,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(46.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(SteelCardSurface)
-                    .border(1.dp, EmeraldSteel.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                    .border(1.dp, EmeraldSteel.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                     .testTag("header_speed_test_button")
             ) {
                 Icon(
@@ -512,10 +534,10 @@ private fun HomeHeaderBar(
             IconButton(
                 onClick = onShareClick,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(46.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(SteelCardSurface)
-                    .border(1.dp, SubtleSteelBorder, RoundedCornerShape(12.dp))
+                    .border(1.dp, SilverEdgeBorder.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
                     .testTag("header_share_button")
             ) {
                 Icon(
@@ -529,10 +551,10 @@ private fun HomeHeaderBar(
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(46.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(SteelCardSurface)
-                    .border(1.dp, SilverEdgeBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                    .border(1.dp, SilverEdgeBorder.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
                     .testTag("header_settings_button")
             ) {
                 Icon(
@@ -555,8 +577,8 @@ private fun LiveTrafficStrip(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = SteelCardSurface.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, SubtleSteelBorder)
+        color = SteelCardSurface.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, SilverEdgeBorder.copy(alpha = 0.5f))
     ) {
         Row(
             modifier = Modifier
