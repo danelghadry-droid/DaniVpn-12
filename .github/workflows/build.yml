@@ -64,6 +64,22 @@ jobs:
                           '    <solid android:color="#00E676" />\n'
                           '</shape>\n'
                       )
+
+          # 3. Auto-create fallback TTF fonts for missing R.font.*
+          font_dir = "app/src/main/res/font"
+          os.makedirs(font_dir, exist_ok=True)
+          needed_fonts = sorted(set(re.findall(r"\bR\.font\.([A-Za-z0-9_]+)", all_text)))
+          system_fonts = [
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+              "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+              "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+          ]
+          src_font = next((sf for sf in system_fonts if os.path.exists(sf)), None)
+          for fname in needed_fonts:
+              fpath = os.path.join(font_dir, f"{fname}.ttf")
+              if not os.path.exists(fpath) and src_font:
+                  with open(src_font, "rb") as sf_in, open(fpath, "wb") as df_out:
+                      df_out.write(sf_in.read())
           EOF
 
       - name: Set up JDK 17
