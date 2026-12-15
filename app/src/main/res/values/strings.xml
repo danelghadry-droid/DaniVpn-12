@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DaniVpn</string>
-    <string name="announcement">اطلاعیه</string>
+    <string name="announcement_title">اطلاعیه</string>
+    <string name="announcement_close_desc">بستن اطلاعیه</string>
+    <string name="announcement_reopen">نمایش دوباره اطلاعیه</string>
+    <string name="selected_server_label">سرور انتخابی</string>
+    <string name="quick_test_button">تست سریع</string>
+    <string name="latency_label">پینگ</string>
+    <string name="jitter_label">جیتر</string>
+    <string name="download_speed_label">سرعت دانلود</string>
+    <string name="upload_speed_label">سرعت آپلود</string>
 </resources>
