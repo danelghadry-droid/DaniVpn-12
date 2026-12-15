@@ -79,7 +79,15 @@ jobs:
               fpath = os.path.join(font_dir, f"{fname}.ttf")
               if not os.path.exists(fpath) and src_font:
                   with open(src_font, "rb") as sf_in, open(fpath, "wb") as df_out:
-                      df_out.write(sf_in.read())
+              
+                  df_out.write(sf_in.read())
+                logo_src = "1797174407444.jpg"
+logo_dst = "app/src/main/res/drawable/ic_danivpn_logo.png"
+if os.path.exists(logo_src):
+    os.makedirs(os.path.dirname(logo_dst), exist_ok=True)
+    with open(logo_src, "rb") as src_f, open(logo_dst, "wb") as dst_f:
+        dst_f.write(src_f.read())
+  
           EOF
 
       - name: Set up JDK 17
