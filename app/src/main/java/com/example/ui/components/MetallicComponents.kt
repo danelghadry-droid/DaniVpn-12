@@ -1,5 +1,5 @@
 package com.example.ui.components
-
+import com.aistudio.turbovpn.kxmp.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -74,7 +74,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.model.ConnectionStatus
 import com.example.model.SpeedTestState
 import com.example.model.VpnServer
