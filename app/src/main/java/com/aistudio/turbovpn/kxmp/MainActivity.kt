@@ -4,36 +4,19 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.example.audio.SoundEffectManager
 import com.example.model.AppThemePreset
 import com.example.model.ConnectionStatus
+import com.example.model.InfoDialogType
 import com.example.model.ScreenDestination
 import com.example.model.ServerFilterTab
 import com.example.model.SoundEffectType
@@ -41,8 +24,12 @@ import com.example.model.SpeedTestPhase
 import com.example.model.TrafficGraphFilter
 import com.example.model.TrafficSample
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SpeedTestScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.DaniVpnTheme
 import com.example.viewmodel.DaniVpnUiState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -60,33 +47,142 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }
-            var isSettingsDialogOpen by remember { mutableStateOf(false) }
-            var isSpeedTestDialogOpen by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
+            var speedTestJob by remember { mutableStateOf<Job?>(null) }
 
-            fun playSound(type: SoundEffectType) {
+            fun playSound(type: SoundEffectType, forcePlay: Boolean = false) {
                 try {
                     SoundEffectManager.isEnabled = uiState.soundEffectsEnabled
                     SoundEffectManager.volume = uiState.soundVolume
-                    if (uiState.soundEffectsEnabled) {
-                        SoundEffectManager.play(type)
-                    }
+                    SoundEffectManager.play(type, forcePlay = forcePlay)
                 } catch (_: Exception) {
                 }
             }
 
+            fun stopSpeedTestFlow() {
+                speedTestJob?.cancel()
+                speedTestJob = null
+                uiState = uiState.copy(
+                    speedTestState = uiState.speedTestState.copy(
+                        isRunning = false,
+                        phase = SpeedTestPhase.IDLE,
+                        liveSpeedMbps = 0f,
+                        stageLabel = "تست متوقف شد"
+                    )
+                )
+            }
+
+            fun startSpeedTestFlow() {
+                speedTestJob?.cancel()
+                val basePing = uiState.selectedServer.pingMs.coerceAtLeast(15)
+                val edgeLabel = "${uiState.selectedServer.serverName} • ${uiState.selectedServer.countryCode}"
+
+                speedTestJob = scope.launch {
+                    val samples = mutableListOf<Float>()
+                    uiState = uiState.copy(
+                        speedTestState = uiState.speedTestState.copy(
+                            isRunning = true,
+                            phase = SpeedTestPhase.PING,
+                            progress = 0.15f,
+                            liveSpeedMbps = 0f,
+                            peakSpeedMbps = 0f,
+                            pingMs = null,
+                            jitterMs = null,
+                            downloadMbps = null,
+                            uploadMbps = null,
+                            errorMessage = null,
+                            testedServerLabel = edgeLabel,
+                            stageLabel = "در حال سنجش پینگ و جیتر سرور...",
+                            speedSamples = emptyList()
+                        )
+                    )
+                    delay(650L)
+
+                    val jitter = Random.nextInt(4, 18)
+                    uiState = uiState.copy(
+                        speedTestState = uiState.speedTestState.copy(
+                            phase = SpeedTestPhase.DOWNLOAD,
+                            progress = 0.35f,
+                            pingMs = basePing,
+                            jitterMs = jitter,
+                            stageLabel = "در حال سنجش سرعت دانلود..."
+                        )
+                    )
+
+                    var peak = 0f
+                    for (i in 1..6) {
+                        delay(260L)
+                        val dlInstant = (22f + Random.nextFloat() * 38f)
+                        peak = maxOf(peak, dlInstant)
+                        samples.add(dlInstant)
+                        uiState = uiState.copy(
+                            speedTestState = uiState.speedTestState.copy(
+                                progress = 0.35f + (i / 6f) * 0.35f,
+                                liveSpeedMbps = dlInstant,
+                                peakSpeedMbps = peak,
+                                downloadMbps = dlInstant,
+                                speedSamples = samples.toList()
+                            )
+                        )
+                    }
+
+                    uiState = uiState.copy(
+                        speedTestState = uiState.speedTestState.copy(
+                            phase = SpeedTestPhase.UPLOAD,
+                            progress = 0.72f,
+                            stageLabel = "در حال سنجش سرعت آپلود..."
+                        )
+                    )
+
+                    var finalUp = 0f
+                    for (i in 1..5) {
+                        delay(250L)
+                        val ulInstant = (12f + Random.nextFloat() * 24f)
+                        finalUp = ulInstant
+                        peak = maxOf(peak, ulInstant)
+                        samples.add(ulInstant)
+                        uiState = uiState.copy(
+                            speedTestState = uiState.speedTestState.copy(
+                                progress = 0.72f + (i / 5f) * 0.28f,
+                                liveSpeedMbps = ulInstant,
+                                peakSpeedMbps = peak,
+                                uploadMbps = ulInstant,
+                                speedSamples = samples.toList()
+                            )
+                        )
+                    }
+
+                    playSound(SoundEffectType.SPEED_TEST_COMPLETE)
+                    uiState = uiState.copy(
+                        speedTestState = uiState.speedTestState.copy(
+                            isRunning = false,
+                            phase = SpeedTestPhase.COMPLETED,
+                            progress = 1f,
+                            liveSpeedMbps = 0f,
+                            peakSpeedMbps = peak,
+                            pingMs = basePing,
+                            jitterMs = jitter,
+                            uploadMbps = finalUp,
+                            stageLabel = "تست سرعت با موفقیت تکمیل شد",
+                            speedSamples = samples.toList()
+                        )
+                    )
+                }
+            }
+
+            // Splash motion sequence
             LaunchedEffect(Unit) {
                 if (uiState.currentScreen == ScreenDestination.SPLASH) {
-                    val steps = 30
-                    for (i in 1..steps) {
+                    val totalSteps = 45
+                    for (step in 1..totalSteps) {
                         delay(100L)
-                        val p = i / steps.toFloat()
+                        val p = step / totalSteps.toFloat()
                         uiState = uiState.copy(
                             splashProgress = p,
                             splashStatusLabel = when {
-                                p < 0.4f -> "در حال اتصال به منبع و دریافت سرورهای رایگان..."
-                                p < 0.8f -> "سنجش پینگ سرورها (سریع‌ترین: ${uiState.fastestFreeServer.pingMs} ms)..."
-                                else -> "ورود به صفحه اصلی DaniVpn..."
+                                p < 0.35f -> "در حال اتصال به منبع و دریافت سرورهای رایگان..."
+                                p < 0.75f -> "سنجش پینگ سرورها (سریع‌ترین: ${uiState.fastestFreeServer.pingMs} ms)..."
+                                else -> "آماده‌سازی محیط امن DaniVpn..."
                             }
                         )
                     }
@@ -97,14 +193,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Live traffic telemetry & graph updater when connected
             LaunchedEffect(uiState.connectionStatus) {
                 if (uiState.connectionStatus == ConnectionStatus.CONNECTED) {
-                    var dl = if (uiState.liveDownloadKbPerSec > 0) uiState.liveDownloadKbPerSec else 420
-                    var ul = if (uiState.liveUploadKbPerSec > 0) uiState.liveUploadKbPerSec else 95
+                    var dl = if (uiState.liveDownloadKbPerSec > 0) uiState.liveDownloadKbPerSec else 480
+                    var ul = if (uiState.liveUploadKbPerSec > 0) uiState.liveUploadKbPerSec else 110
                     while (uiState.connectionStatus == ConnectionStatus.CONNECTED) {
                         delay(1000L)
-                        dl = (dl + Random.nextInt(-140, 220)).coerceIn(120, 1150)
-                        ul = (ul + Random.nextInt(-45, 70)).coerceIn(35, 340)
+                        dl = (dl + Random.nextInt(-160, 260)).coerceIn(140, 1250)
+                        ul = (ul + Random.nextInt(-50, 85)).coerceIn(40, 360)
                         val nextSec = uiState.connectedSeconds + 1L
                         val sample = TrafficSample(
                             timestampSec = nextSec,
@@ -126,317 +223,256 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            fun runSpeedTestFlow(openModal: Boolean = true) {
-                if (openModal) isSpeedTestDialogOpen = true
-                if (uiState.speedTestState.isRunning) return
-                scope.launch {
-                    val basePing = uiState.selectedServer.pingMs
-                    uiState = uiState.copy(
-                        speedTestState = uiState.speedTestState.copy(
-                            isRunning = true,
-                            phase = SpeedTestPhase.PING,
-                            progress = 0.25f,
-                            pingMs = basePing
-                        )
-                    )
-                    delay(500L)
-                    uiState = uiState.copy(
-                        speedTestState = uiState.speedTestState.copy(
-                            phase = SpeedTestPhase.DOWNLOAD,
-                            progress = 0.65f,
-                            downloadMbps = 31.9f
-                        )
-                    )
-                    delay(500L)
-                    uiState = uiState.copy(
-                        speedTestState = uiState.speedTestState.copy(
-                            phase = SpeedTestPhase.UPLOAD,
-                            progress = 0.9f,
-                            uploadMbps = 36.9f
-                        )
-                    )
-                    delay(450L)
-                    uiState = uiState.copy(
-                        speedTestState = uiState.speedTestState.copy(
-                            isRunning = false,
-                            phase = SpeedTestPhase.COMPLETED,
-                            progress = 1f,
-                            pingMs = basePing,
-                            downloadMbps = 28.1f,
-                            uploadMbps = 31.4f
-                        )
-                    )
-                }
-            }
-
             DaniVpnTheme(themePreset = uiState.selectedThemePreset) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    if (uiState.currentScreen == ScreenDestination.SPLASH) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(28.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = "DaniVpn",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "SECURE CONNECTION",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = uiState.splashStatusLabel,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                LinearProgressIndicator(
-                                    progress = { uiState.splashProgress },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Text(
-                                    text = "${(uiState.splashProgress * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                                TextButton(
-                                    onClick = {
-                                        uiState = uiState.copy(
-                                            splashProgress = 1f,
-                                            currentScreen = ScreenDestination.HOME
-                                        )
-                                    }
-                                ) {
-                                    Text("ورود سریع")
-                                }
-                            }
+                    when (uiState.currentScreen) {
+                        ScreenDestination.SPLASH -> {
+                            SplashScreen(
+                                progress = uiState.splashProgress,
+                                statusLabel = uiState.splashStatusLabel
+                            )
                         }
-                    } else {
-                        HomeScreen(
-                            uiState = uiState,
-                            onToggleConnect = {
-                                when (uiState.connectionStatus) {
-                                    ConnectionStatus.DISCONNECTED -> {
-                                        playSound(SoundEffectType.CONNECT_START)
-                                        uiState = uiState.copy(
-                                            connectionStatus = ConnectionStatus.CONNECTING
-                                        )
-                                        scope.launch {
-                                            delay(700L)
-                                            playSound(SoundEffectType.CONNECTED)
-                                            val firstSample = TrafficSample(0L, 420, 95)
+
+                        ScreenDestination.HOME -> {
+                            HomeScreen(
+                                uiState = uiState,
+                                onToggleConnect = {
+                                    when (uiState.connectionStatus) {
+                                        ConnectionStatus.DISCONNECTED -> {
+                                            playSound(SoundEffectType.CONNECT_START)
                                             uiState = uiState.copy(
-                                                connectionStatus = ConnectionStatus.CONNECTED,
+                                                connectionStatus = ConnectionStatus.CONNECTING
+                                            )
+                                            scope.launch {
+                                                delay(750L)
+                                                playSound(SoundEffectType.CONNECTED)
+                                                val firstSample = TrafficSample(0L, 480, 110)
+                                                uiState = uiState.copy(
+                                                    connectionStatus = ConnectionStatus.CONNECTED,
+                                                    connectedSeconds = 0L,
+                                                    liveDownloadKbPerSec = 480,
+                                                    liveUploadKbPerSec = 110,
+                                                    trafficHistory = listOf(firstSample),
+                                                    totalDownloadedKb = 480L,
+                                                    totalUploadedKb = 110L,
+                                                    peakDownloadKbPerSec = 480
+                                                )
+                                            }
+                                        }
+                                        ConnectionStatus.CONNECTING,
+                                        ConnectionStatus.CONNECTED -> {
+                                            playSound(SoundEffectType.DISCONNECTED)
+                                            uiState = uiState.copy(
+                                                connectionStatus = ConnectionStatus.DISCONNECTED,
                                                 connectedSeconds = 0L,
-                                                liveDownloadKbPerSec = 420,
-                                                liveUploadKbPerSec = 95,
-                                                trafficHistory = listOf(firstSample),
-                                                totalDownloadedKb = 420L,
-                                                totalUploadedKb = 95L,
-                                                peakDownloadKbPerSec = 420
+                                                liveDownloadKbPerSec = 0,
+                                                liveUploadKbPerSec = 0
                                             )
                                         }
                                     }
-                                    ConnectionStatus.CONNECTING,
-                                    ConnectionStatus.CONNECTED -> {
-                                        playSound(SoundEffectType.DISCONNECTED)
+                                },
+                                onOpenServerList = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(isServerSheetVisible = true)
+                                },
+                                onCloseServerList = {
+                                    uiState = uiState.copy(isServerSheetVisible = false)
+                                },
+                                onSubscriptionUrlChange = { newUrl ->
+                                    uiState = uiState.copy(subscriptionUrlInput = newUrl)
+                                },
+                                onFetchSubscriptionServers = {
+                                    playSound(SoundEffectType.SERVER_SELECT)
+                                    uiState = uiState.copy(
+                                        serverSyncStatusMessage = "لینک اشتراک بررسی شد (${uiState.servers.size} سرور فعال)"
+                                    )
+                                },
+                                onFilterTabChange = { tab: ServerFilterTab ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(serverFilterTab = tab)
+                                },
+                                onSelectServer = { serverId ->
+                                    val chosen = uiState.servers.find { it.id == serverId }
+                                    if (chosen != null) {
+                                        playSound(SoundEffectType.SERVER_SELECT)
                                         uiState = uiState.copy(
-                                            connectionStatus = ConnectionStatus.DISCONNECTED,
-                                            connectedSeconds = 0L,
-                                            liveDownloadKbPerSec = 0,
-                                            liveUploadKbPerSec = 0
+                                            selectedServerId = chosen.id,
+                                            activeServerConfig = chosen.config,
+                                            isServerSheetVisible = false
                                         )
                                     }
-                                }
-                            },
-                            onOpenServerList = {
-                                uiState = uiState.copy(isServerSheetVisible = true)
-                            },
-                            onCloseServerList = {
-                                uiState = uiState.copy(isServerSheetVisible = false)
-                            },
-                            onSubscriptionUrlChange = { newUrl ->
-                                uiState = uiState.copy(subscriptionUrlInput = newUrl)
-                            },
-                            onFetchSubscriptionServers = {
-                                uiState = uiState.copy(
-                                    serverSyncStatusMessage = "لینک اشتراک بررسی شد (${uiState.servers.size} سرور فعال)"
-                                )
-                            },
-                            onFilterTabChange = { tab: ServerFilterTab ->
-                                uiState = uiState.copy(serverFilterTab = tab)
-                            },
-                            onSelectServer = { serverId ->
-                                val chosen = uiState.servers.find { it.id == serverId }
-                                if (chosen != null) {
+                                },
+                                onAutoConnectFastestServer = {
+                                    val fastest = uiState.fastestFreeServer
+                                    playSound(SoundEffectType.CONNECT_START)
                                     uiState = uiState.copy(
-                                        selectedServerId = chosen.id,
-                                        activeServerConfig = chosen.config,
+                                        selectedServerId = fastest.id,
+                                        activeServerConfig = fastest.config,
+                                        connectionStatus = ConnectionStatus.CONNECTED,
                                         isServerSheetVisible = false
                                     )
-                                }
-                            },
-                            onAutoConnectFastestServer = {
-                                val fastest = uiState.fastestFreeServer
-                                playSound(SoundEffectType.CONNECT_START)
-                                uiState = uiState.copy(
-                                    selectedServerId = fastest.id,
-                                    activeServerConfig = fastest.config,
-                                    connectionStatus = ConnectionStatus.CONNECTED,
-                                    isServerSheetVisible = false
-                                )
-                                playSound(SoundEffectType.CONNECTED)
-                            },
-                            onQuickSelectBestServer = {
-                                val fastest = uiState.fastestFreeServer
-                                uiState = uiState.copy(
-                                    selectedServerId = fastest.id,
-                                    activeServerConfig = fastest.config
-                                )
-                            },
-                            onRefreshServers = {
-                                uiState = uiState.copy(
-                                    serverSyncStatusMessage = "لیست سرورها به‌روزرسانی شد"
-                                )
-                            },
-                            onTestServerPing = { _ ->
-                                uiState = uiState.copy(
-                                    announcementMessage = "پینگ سرور ${uiState.selectedServer.serverName}: ${uiState.selectedServer.pingMs} ms"
-                                )
-                            },
-                            onDismissAnnouncement = {
-                                uiState = uiState.copy(isAnnouncementVisible = false)
-                            },
-                            onRestoreAnnouncement = {
-                                uiState = uiState.copy(isAnnouncementVisible = true)
-                            },
-                            onRunQuickSpeedTest = { runSpeedTestFlow(openModal = true) },
-                            onOpenSpeedTestDashboard = { runSpeedTestFlow(openModal = true) },
-                            onShareClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        "DaniVpn - سرور انتخاب‌شده: ${uiState.selectedServer.serverName} (${uiState.selectedServer.pingMs} ms)"
+                                    playSound(SoundEffectType.CONNECTED)
+                                },
+                                onQuickSelectBestServer = {
+                                    val fastest = uiState.fastestFreeServer
+                                    playSound(SoundEffectType.SERVER_SELECT)
+                                    uiState = uiState.copy(
+                                        selectedServerId = fastest.id,
+                                        activeServerConfig = fastest.config
                                     )
-                                }
-                                startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری DaniVpn"))
-                            },
-                            onOpenSettings = {
-                                isSettingsDialogOpen = true
-                            },
-                            onTrafficFilterChange = { filter: TrafficGraphFilter ->
-                                uiState = uiState.copy(trafficGraphFilter = filter)
-                            },
-                            onOpenThemeCustomizer = {
-                                uiState = uiState.copy(isThemeSheetVisible = true)
-                            },
-                            onCloseThemeCustomizer = {
-                                uiState = uiState.copy(isThemeSheetVisible = false)
-                            },
-                            onSelectThemePreset = { preset: AppThemePreset ->
-                                uiState = uiState.copy(selectedThemePreset = preset)
-                            },
-                            onToggleSoundEffects = { enabled ->
-                                SoundEffectManager.isEnabled = enabled
-                                uiState = uiState.copy(soundEffectsEnabled = enabled)
-                            },
-                            onSoundVolumeChange = { vol ->
-                                SoundEffectManager.volume = vol
-                                uiState = uiState.copy(soundVolume = vol)
-                            },
-                            onTestSoundEffect = {
-                                playSound(SoundEffectType.CONNECTED)
-                            }
-                        )
-                    }
-
-                    if (isSpeedTestDialogOpen) {
-                        val st = uiState.speedTestState
-                        AlertDialog(
-                            onDismissRequest = { isSpeedTestDialogOpen = false },
-                            title = { Text("تست سرعت اینترنت") },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("وضعیت: ${if (st.isRunning) "در حال اندازه‌گیری..." else "تکمیل شد"}")
-                                    Text("Ping: ${st.pingMs ?: uiState.selectedServer.pingMs} ms")
-                                    Text("Download: ${st.downloadMbps ?: 0f} Mbps")
-                                    Text("Upload: ${st.uploadMbps ?: 0f} Mbps")
-                                    LinearProgressIndicator(
-                                        progress = { st.progress },
-                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                },
+                                onRefreshServers = {
+                                    playSound(SoundEffectType.SERVER_SELECT)
+                                    uiState = uiState.copy(
+                                        serverSyncStatusMessage = "لیست سرورها به‌روزرسانی شد"
                                     )
-                                }
-                            },
-                            confirmButton = {
-                                Button(onClick = { runSpeedTestFlow(openModal = true) }) {
-                                    Text("شروع مجدد")
-                                }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { isSpeedTestDialogOpen = false }) {
-                                    Text("بستن")
-                                }
-                            }
-                        )
-                    }
-
-                    if (isSettingsDialogOpen) {
-                        AlertDialog(
-                            onDismissRequest = { isSettingsDialogOpen = false },
-                            title = { Text("تنظیمات DaniVpn") },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("Kill Switch")
-                                        Switch(
-                                            checked = uiState.killSwitchEnabled,
-                                            onCheckedChange = { checked ->
-                                                uiState = uiState.copy(killSwitchEnabled = checked)
-                                            }
+                                },
+                                onTestServerPing = { _ ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(
+                                        announcementMessage = "پینگ سرور ${uiState.selectedServer.serverName}: ${uiState.selectedServer.pingMs} ms"
+                                    )
+                                },
+                                onDismissAnnouncement = {
+                                    uiState = uiState.copy(isAnnouncementVisible = false)
+                                },
+                                onRestoreAnnouncement = {
+                                    uiState = uiState.copy(isAnnouncementVisible = true)
+                                },
+                                onRunQuickSpeedTest = {
+                                    uiState = uiState.copy(currentScreen = ScreenDestination.SPEED_TEST)
+                                    startSpeedTestFlow()
+                                },
+                                onOpenSpeedTestDashboard = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(currentScreen = ScreenDestination.SPEED_TEST)
+                                },
+                                onShareClick = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "DaniVpn - سرور انتخاب‌شده: ${uiState.selectedServer.serverName} (${uiState.selectedServer.pingMs} ms)"
                                         )
                                     }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("جلوه‌های صوتی")
-                                        Switch(
-                                            checked = uiState.soundEffectsEnabled,
-                                            onCheckedChange = { checked ->
-                                                SoundEffectManager.isEnabled = checked
-                                                uiState = uiState.copy(soundEffectsEnabled = checked)
-                                            }
-                                        )
-                                    }
-                                    Button(
-                                        onClick = {
-                                            isSettingsDialogOpen = false
-                                            uiState = uiState.copy(isThemeSheetVisible = true)
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("شخصی‌سازی تم و رنگ‌بندی")
-                                    }
+                                    startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری DaniVpn"))
+                                },
+                                onOpenSettings = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(currentScreen = ScreenDestination.SETTINGS)
+                                },
+                                onTrafficFilterChange = { filter: TrafficGraphFilter ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(trafficGraphFilter = filter)
+                                },
+                                onOpenThemeCustomizer = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(isThemeSheetVisible = true)
+                                },
+                                onCloseThemeCustomizer = {
+                                    uiState = uiState.copy(isThemeSheetVisible = false)
+                                },
+                                onSelectThemePreset = { preset: AppThemePreset ->
+                                    playSound(SoundEffectType.THEME_SWITCH)
+                                    uiState = uiState.copy(selectedThemePreset = preset)
+                                },
+                                onToggleSoundEffects = { enabled ->
+                                    SoundEffectManager.isEnabled = enabled
+                                    uiState = uiState.copy(soundEffectsEnabled = enabled)
+                                    if (enabled) playSound(SoundEffectType.UI_CLICK, forcePlay = true)
+                                },
+                                onSoundVolumeChange = { vol ->
+                                    SoundEffectManager.volume = vol
+                                    uiState = uiState.copy(soundVolume = vol)
+                                },
+                                onTestSoundEffect = {
+                                    playSound(SoundEffectType.CONNECTED, forcePlay = true)
                                 }
-                            },
-                            confirmButton = {
-                                TextButton(onClick = { isSettingsDialogOpen = false }) {
-                                    Text("بستن")
+                            )
+                        }
+
+                        ScreenDestination.SPEED_TEST -> {
+                            SpeedTestScreen(
+                                uiState = uiState,
+                                onBackToHome = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(currentScreen = ScreenDestination.HOME)
+                                },
+                                onStartSpeedTest = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    startSpeedTestFlow()
+                                },
+                                onStopSpeedTest = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    stopSpeedTestFlow()
                                 }
-                            }
-                        )
+                            )
+                        }
+
+                        ScreenDestination.SETTINGS -> {
+                            SettingsScreen(
+                                uiState = uiState,
+                                onBackToHome = {
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(currentScreen = ScreenDestination.HOME)
+                                },
+                                onSubscriptionUrlChange = { newUrl ->
+                                    uiState = uiState.copy(subscriptionUrlInput = newUrl)
+                                },
+                                onFetchSubscriptionServers = {
+                                    playSound(SoundEffectType.SERVER_SELECT)
+                                    uiState = uiState.copy(
+                                        serverSyncStatusMessage = "لینک اشتراک بررسی شد (${uiState.servers.size} سرور فعال)"
+                                    )
+                                },
+                                onSelectThemePreset = { preset: AppThemePreset ->
+                                    playSound(SoundEffectType.THEME_SWITCH)
+                                    uiState = uiState.copy(selectedThemePreset = preset)
+                                },
+                                onToggleSoundEffects = { enabled ->
+                                    SoundEffectManager.isEnabled = enabled
+                                    uiState = uiState.copy(soundEffectsEnabled = enabled)
+                                    if (enabled) playSound(SoundEffectType.UI_CLICK, forcePlay = true)
+                                },
+                                onSoundVolumeChange = { vol ->
+                                    SoundEffectManager.volume = vol
+                                    uiState = uiState.copy(soundVolume = vol)
+                                },
+                                onTestSoundEffect = {
+                                    playSound(SoundEffectType.CONNECTED, forcePlay = true)
+                                },
+                                onToggleKillSwitch = { enabled ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(killSwitchEnabled = enabled)
+                                },
+                                onToggleSplitTunneling = { enabled ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(splitTunnelingEnabled = enabled)
+                                },
+                                onToggleTunnelApp = { appId ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    val updatedApps = uiState.tunnelApps.map { app ->
+                                        if (app.id == appId) app.copy(isSelected = !app.isSelected) else app
+                                    }
+                                    uiState = uiState.copy(tunnelApps = updatedApps)
+                                },
+                                onSetAllTunnelApps = { selectAll ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    val updatedApps = uiState.tunnelApps.map { app ->
+                                        app.copy(isSelected = selectAll)
+                                    }
+                                    uiState = uiState.copy(tunnelApps = updatedApps)
+                                },
+                                onOpenInfoDialog = { dialogType: InfoDialogType ->
+                                    playSound(SoundEffectType.UI_CLICK)
+                                    uiState = uiState.copy(activeInfoDialog = dialogType)
+                                },
+                                onCloseInfoDialog = {
+                                    uiState = uiState.copy(activeInfoDialog = null)
+                                }
+                            )
+                        }
                     }
                 }
             }
