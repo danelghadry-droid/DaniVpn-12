@@ -1,4 +1,4 @@
-package com.aistudio.danivpn
+package com.aistudio.turbovpn.kxmp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -53,4 +53,62 @@ class MainActivity : ComponentActivity() {
                             val chosen = uiState.servers.find { it.id == serverId }
                             if (chosen != null) {
                                 uiState = uiState.copy(
-                                    selectedServerId = chosen.id
+                                    selectedServerId = chosen.id,
+                                    activeServerConfig = chosen.config,
+                                    isServerSheetVisible = false
+                                )
+                            }
+                        },
+                        onAutoConnectFastestServer = {
+                            val fastest = uiState.fastestFreeServer
+                            uiState = uiState.copy(
+                                selectedServerId = fastest.id,
+                                activeServerConfig = fastest.config,
+                                connectionStatus = ConnectionStatus.CONNECTED,
+                                isServerSheetVisible = false
+                            )
+                        },
+                        onQuickSelectBestServer = {
+                            val fastest = uiState.fastestFreeServer
+                            uiState = uiState.copy(
+                                selectedServerId = fastest.id,
+                                activeServerConfig = fastest.config
+                            )
+                        },
+                        onRefreshServers = {},
+                        onTestServerPing = { _ -> },
+                        onDismissAnnouncement = {
+                            uiState = uiState.copy(isAnnouncementVisible = false)
+                        },
+                        onRestoreAnnouncement = {
+                            uiState = uiState.copy(isAnnouncementVisible = true)
+                        },
+                        onRunQuickSpeedTest = {},
+                        onOpenSpeedTestDashboard = {},
+                        onShareClick = {},
+                        onOpenSettings = {},
+                        onTrafficFilterChange = { filter: TrafficGraphFilter ->
+                            uiState = uiState.copy(trafficGraphFilter = filter)
+                        },
+                        onOpenThemeCustomizer = {
+                            uiState = uiState.copy(isThemeSheetVisible = true)
+                        },
+                        onCloseThemeCustomizer = {
+                            uiState = uiState.copy(isThemeSheetVisible = false)
+                        },
+                        onSelectThemePreset = { preset: AppThemePreset ->
+                            uiState = uiState.copy(selectedThemePreset = preset)
+                        },
+                        onToggleSoundEffects = { enabled ->
+                            uiState = uiState.copy(soundEffectsEnabled = enabled)
+                        },
+                        onSoundVolumeChange = { vol ->
+                            uiState = uiState.copy(soundVolume = vol)
+                        },
+                        onTestSoundEffect = {}
+                    )
+                }
+            }
+        }
+    }
+}
