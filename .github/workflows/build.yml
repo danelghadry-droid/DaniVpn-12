@@ -19,6 +19,13 @@ jobs:
           python3 - << 'EOF'
           import os, re, xml.etree.ElementTree as ET
 
+          logo_src = "1797174407444.jpg"
+          logo_dst = "app/src/main/res/drawable/ic_danivpn_logo.png"
+          if os.path.exists(logo_src):
+              os.makedirs(os.path.dirname(logo_dst), exist_ok=True)
+              with open(logo_src, "rb") as src_f, open(logo_dst, "wb") as dst_f:
+                  dst_f.write(src_f.read())
+
           kt_files = []
           for root, _, files in os.walk("app/src/main/java"):
               for f in files:
@@ -30,7 +37,6 @@ jobs:
               with open(p, "r", encoding="utf-8", errors="ignore") as fp:
                   all_text += fp.read() + "\n"
 
-          # 1. Auto-add missing R.string.* to strings.xml
           strings_path = "app/src/main/res/values/strings.xml"
           os.makedirs(os.path.dirname(strings_path), exist_ok=True)
           if os.path.exists(strings_path):
@@ -50,7 +56,6 @@ jobs:
           ET.indent(tree, space="    ")
           tree.write(strings_path, encoding="utf-8", xml_declaration=True)
 
-          # 2. Auto-create placeholder XML drawables for missing R.drawable.*
           draw_dir = "app/src/main/res/drawable"
           os.makedirs(draw_dir, exist_ok=True)
           needed_drawables = sorted(set(re.findall(r"\bR\.drawable\.([A-Za-z0-9_]+)", all_text)))
@@ -65,7 +70,6 @@ jobs:
                           '</shape>\n'
                       )
 
-          # 3. Auto-create fallback TTF fonts for missing R.font.*
           font_dir = "app/src/main/res/font"
           os.makedirs(font_dir, exist_ok=True)
           needed_fonts = sorted(set(re.findall(r"\bR\.font\.([A-Za-z0-9_]+)", all_text)))
@@ -79,15 +83,7 @@ jobs:
               fpath = os.path.join(font_dir, f"{fname}.ttf")
               if not os.path.exists(fpath) and src_font:
                   with open(src_font, "rb") as sf_in, open(fpath, "wb") as df_out:
-              
-                  df_out.write(sf_in.read())
-                logo_src = "1797174407444.jpg"
-logo_dst = "app/src/main/res/drawable/ic_danivpn_logo.png"
-if os.path.exists(logo_src):
-    os.makedirs(os.path.dirname(logo_dst), exist_ok=True)
-    with open(logo_src, "rb") as src_f, open(logo_dst, "wb") as dst_f:
-        dst_f.write(src_f.read())
-  
+                      df_out.write(sf_in.read())
           EOF
 
       - name: Set up JDK 17
