@@ -1,13 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -48,14 +45,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -78,13 +72,11 @@ import com.example.ui.theme.BrushedAluminum
 import com.example.ui.theme.BrushedSteelElevated
 import com.example.ui.theme.CarbonBlack
 import com.example.ui.theme.ChromeSilver
-import com.example.ui.theme.DeepNavyBlack
 import com.example.ui.theme.EmeraldSteel
 import com.example.ui.theme.GunmetalSurface
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalMetallicPalette
 import com.example.ui.theme.MutedSteelText
-import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.PlatinumHighlight
 import com.example.ui.theme.SilverEdgeBorder
 import com.example.ui.theme.SteelCardSurface
@@ -137,18 +129,6 @@ fun HomeScreen(
                 )
             )
     ) {
-        // Subtle metallic world map mesh backdrop
-        Image(
-            painter = painterResource(id = R.drawable.img_metallic_world_mesh_1796799880156),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(320.dp)
-                .align(Alignment.TopCenter)
-                .alpha(0.18f)
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -158,7 +138,6 @@ fun HomeScreen(
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Top Header Bar (DaniVpn Title, Speed Test Button, Share Button, Settings Button)
             HomeHeaderBar(
                 killSwitchEnabled = uiState.killSwitchEnabled,
                 onOpenSpeedTest = onOpenSpeedTestDashboard,
@@ -168,7 +147,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 2. Short Dismissible Announcement Bar
             AnnouncementBar(
                 isVisible = uiState.isAnnouncementVisible,
                 message = uiState.announcementMessage,
@@ -178,7 +156,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 3. Selected Server Card
             SelectedServerCard(
                 server = uiState.selectedServer,
                 connectionStatus = uiState.connectionStatus,
@@ -193,7 +170,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 4. Central Circular Metallic Connect Button with Wave Rings & Timer
             MetallicConnectOrb(
                 connectionStatus = uiState.connectionStatus,
                 connectedSeconds = uiState.connectedSeconds,
@@ -202,7 +178,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Short 1-line status under connection button showing active server & ping
             ActiveConfigReadyLine(
                 serverName = uiState.selectedServer.serverName,
                 countryNameFa = uiState.selectedServer.countryNameFa,
@@ -210,7 +185,6 @@ fun HomeScreen(
                 connectionStatus = uiState.connectionStatus
             )
 
-            // Live Downlink / Uplink telemetry pill when Connected
             AnimatedVisibility(
                 visible = uiState.connectionStatus == ConnectionStatus.CONNECTED,
                 enter = fadeIn() + expandVertically(),
@@ -231,7 +205,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 5. Real-Time Live Traffic Graph (Download / Upload dual-curve chart)
             TrafficGraphCard(
                 samples = uiState.trafficHistory,
                 connectionStatus = uiState.connectionStatus,
@@ -246,7 +219,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 6. Quick Speed / Connection Test Card (opens full animated speedometer dashboard)
             QuickSpeedTestCard(
                 speedTestState = uiState.speedTestState,
                 onRunSpeedTest = onRunQuickSpeedTest,
@@ -255,7 +227,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 7. Quick Theme Customizer & Sound Effects Control Strip
             QuickThemeAndSoundStrip(
                 selectedPreset = uiState.selectedThemePreset,
                 soundEnabled = uiState.soundEffectsEnabled,
@@ -265,7 +236,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 8. Clean, static Instagram Icon in the corner (opens https://www.instagram.com/x3zirk/ on tap)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -276,7 +246,6 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(10.dp))
         }
 
-        // Server Selection Bottom Sheet
         if (uiState.isServerSheetVisible) {
             ServerSelectionSheet(
                 servers = uiState.filteredServers,
@@ -303,7 +272,6 @@ fun HomeScreen(
             )
         }
 
-        // Quick Theme Customizer & Sound Effects Bottom Sheet
         if (uiState.isThemeSheetVisible) {
             QuickCustomizationSheet(
                 selectedPreset = uiState.selectedThemePreset,
@@ -356,7 +324,6 @@ private fun InstagramCornerIconButton(
                         }
                         context.startActivity(intent)
                     } catch (_: Exception) {
-                        // Ignore if no browser/handler is available in preview environment
                     }
                 }
             )
@@ -371,20 +338,17 @@ private fun InstagramCornerIconButton(
             ) {
                 val strokeW = 1.5.dp.toPx()
                 val iconColor = PlatinumHighlight
-                // Outer rounded camera body
                 drawRoundRect(
                     color = iconColor,
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.5.dp.toPx(), 4.5.dp.toPx()),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
                 )
-                // Center lens ring
                 drawCircle(
                     color = iconColor,
                     radius = size.minDimension * 0.24f,
                     center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
                 )
-                // Top-right flash dot
                 drawCircle(
                     color = iconColor,
                     radius = 1.3.dp.toPx(),
@@ -457,7 +421,6 @@ private fun HomeHeaderBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Brand Logo & Name (DaniVpn)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
@@ -471,11 +434,11 @@ private fun HomeHeaderBar(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_danivpn_shield),
+                Icon(
+                    imageVector = Icons.Default.Shield,
                     contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    tint = EmeraldSteel,
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
@@ -525,7 +488,6 @@ private fun HomeHeaderBar(
             }
         }
 
-        // Action Buttons: Speed Test, Share & Settings
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
