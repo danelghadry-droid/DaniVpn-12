@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
             fun startSpeedTestFlow() {
                 speedTestJob?.cancel()
                 val basePing = uiState.selectedServer.pingMs.coerceAtLeast(15)
-                val edgeLabel = "${uiState.selectedServer.serverName} • ${uiState.selectedServer.countryCode}"
+                val edgeLabel = "${uiState.selectedServer.serverName} • ${uiState.selectedServer.countryNameFa}"
 
                 speedTestJob = scope.launch {
                     val samples = mutableListOf<Float>()
@@ -170,7 +170,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Splash motion sequence
             LaunchedEffect(Unit) {
                 if (uiState.currentScreen == ScreenDestination.SPLASH) {
                     val totalSteps = 45
@@ -193,7 +192,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Live traffic telemetry & graph updater when connected
             LaunchedEffect(uiState.connectionStatus) {
                 if (uiState.connectionStatus == ConnectionStatus.CONNECTED) {
                     var dl = if (uiState.liveDownloadKbPerSec > 0) uiState.liveDownloadKbPerSec else 480
