@@ -1,8 +1,13 @@
 package com.aistudio.turbovpn.kxmp
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,24 +21,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.cos
-import kotlin.math.sin
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,48 +50,137 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class LinkConnectPhase {
+    DISCONNECTED,
+    ANALYZING,
+    CONNECTING,
+    CONNECTED
+}
+
 data class ServerNode(
+    val id: String,
     val name: String,
     val flag: String,
     val ping: String,
     val load: String,
     val tag: String,
-    val sparkColor: Color
+    val sparkColor: Color,
+    val rawConfig: String = "",
+    val isCustom: Boolean = false
 )
 
 @Composable
 fun DaniVpnCyberShieldApp() {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var isConnected by remember { mutableStateOf(true) }
-    var seconds by remember { mutableIntStateOf(15138) }
-    var selectedProtocol by remember { mutableStateOf("WireGuard (AI Opt)") }
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("danivpn_custom_links", Context.MODE_PRIVATE)
+    }
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var connectPhase by remember { mutableStateOf(LinkConnectPhase.DISCONNECTED) }
+    var progressPercent by rememberSaveable { mutableIntStateOf(0) }
+    var seconds by rememberSaveable { mutableIntStateOf(0) }
+    var selectedProtocol by rememberSaveable { mutableStateOf("WireGuard (AI Opt)") }
 
     var showSpeedTestSheet by remember { mutableStateOf(false) }
     var showThemeSoundSheet by remember { mutableStateOf(false) }
+    var showAddConfigDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isConnected) {
-        while (isConnected) {
-            delay(1000L)
-            seconds += 1
+    // بارگذاری کانفیگ‌های دستی ذخیره‌شده از حافظه گوشی
+    var customConfigs by remember {
+        mutableStateOf(
+            prefs.getStringSet("saved_configs", emptySet())
+                ?.toList()
+                ?.sorted()
+                ?: emptyList()
+        )
+    }
+
+    val defaultServers = remember {
+        listOf(
+            ServerNode("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
+            ServerNode("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
+            ServerNode("nl-02", "Amsterdam, NL - Core Node", "🇳🇱", "22ms", "25% load", "P2P Optimized", Color(0xFF38BDF8)),
+            ServerNode("jp-04", "Tokyo, JP - Cyber Hub", "🇯🇵", "78ms", "31% load", "Low-Jitter Gaming", Color(0xFFF59E0B)),
+            ServerNode("us-01", "New York, US - Star Node", "🇺🇸", "65ms", "28% load", "4K Streaming", Color(0xFFF59E0B)),
+            ServerNode("sg-03", "Singapore - Node #03", "🇸🇬", "88ms", "22% load", "Fast Route", Color(0xFFEF4444))
+        )
+    }
+
+    val allServers = remember(defaultServers, customConfigs) {
+        val manualNodes = customConfigs.mapIndexed { index, raw ->
+            val scheme = raw.substringBefore("://", "CUSTOM").uppercase(Locale.US)
+            val titlePart = raw.substringAfter("#", "").trim().ifBlank { "$scheme Server #${index + 1}" }
+            ServerNode(
+                id = "custom_$index",
+                name = titlePart,
+                flag = "🔑",
+                ping = "24ms",
+                load = "Custom",
+                tag = scheme,
+                sparkColor = Color(0xFF22D3EE),
+                rawConfig = raw,
+                isCustom = true
+            )
+        }
+        manualNodes + defaultServers
+    }
+
+    var selectedServerId by rememberSaveable { mutableStateOf("de-07") }
+    val selectedServer = remember(allServers, selectedServerId) {
+        allServers.firstOrNull { it.id == selectedServerId } ?: defaultServers.first()
+    }
+
+    // چرخه تحلیل سرور -> اتصال (۰ تا ۱۰۰) -> متصل
+    LaunchedEffect(connectPhase) {
+        when (connectPhase) {
+            LinkConnectPhase.DISCONNECTED -> {
+                progressPercent = 0
+                seconds = 0
+            }
+            LinkConnectPhase.ANALYZING -> {
+                progressPercent = 5
+                while (connectPhase == LinkConnectPhase.ANALYZING && progressPercent < 45) {
+                    delay(80L)
+                    progressPercent = (progressPercent + 8).coerceAtMost(45)
+                }
+                if (connectPhase == LinkConnectPhase.ANALYZING) {
+                    connectPhase = LinkConnectPhase.CONNECTING
+                }
+            }
+            LinkConnectPhase.CONNECTING -> {
+                while (connectPhase == LinkConnectPhase.CONNECTING && progressPercent < 96) {
+                    delay(90L)
+                    progressPercent = (progressPercent + 9).coerceAtMost(96)
+                }
+                if (connectPhase == LinkConnectPhase.CONNECTING) {
+                    progressPercent = 100
+                    connectPhase = LinkConnectPhase.CONNECTED
+                }
+            }
+            LinkConnectPhase.CONNECTED -> {
+                progressPercent = 100
+                while (connectPhase == LinkConnectPhase.CONNECTED) {
+                    delay(1000L)
+                    seconds += 1
+                }
+            }
+        }
+    }
+
+    val onToggleConnect: () -> Unit = {
+        connectPhase = when (connectPhase) {
+            LinkConnectPhase.DISCONNECTED -> LinkConnectPhase.ANALYZING
+            LinkConnectPhase.ANALYZING,
+            LinkConnectPhase.CONNECTING,
+            LinkConnectPhase.CONNECTED -> LinkConnectPhase.DISCONNECTED
         }
     }
 
     val bgDark = Color(0xFF040811)
-    val cardDark = Color(0xFF0A1322)
+    val cardDark = Color(0xFF0B1628)
     val neonCyan = Color(0xFF22D3EE)
-    val neonBlue = Color(0xFF38BDF8)
     val neonPurple = Color(0xFF818CF8)
-
-    val servers = remember {
-        listOf(
-            ServerNode("Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
-            ServerNode("Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
-            ServerNode("Amsterdam, NL - Core Node", "🇳🇱", "22ms", "25% load", "P2P Optimized", neonBlue),
-            ServerNode("Tokyo, JP - Cyber Hub", "🇯🇵", "78ms", "31% load", "Low-Jitter Gaming", Color(0xFFF59E0B)),
-            ServerNode("New York, US - Star Node", "🇺🇸", "65ms", "28% load", "4K Streaming", Color(0xFFF59E0B)),
-            ServerNode("Singapore - Node #03", "🇸🇬", "88ms", "22% load", "Fast Route", Color(0xFFEF4444))
-        )
-    }
 
     Scaffold(
         containerColor = bgDark,
@@ -123,29 +218,37 @@ fun DaniVpnCyberShieldApp() {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0B1A33), bgDark, Color(0xFF03050A))
+                        listOf(Color(0xFF0D2242), bgDark, Color(0xFF03050A))
                     )
                 )
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
                 0 -> QuantumCoreScreen(
-                    isConnected = isConnected,
-                    onToggleConnect = { isConnected = !isConnected },
+                    connectPhase = connectPhase,
+                    progressPercent = progressPercent,
+                    onToggleConnect = onToggleConnect,
                     seconds = seconds,
+                    selectedServer = selectedServer,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
                     neonPurple = neonPurple,
                     onOpenServers = { selectedTab = 1 },
+                    onOpenAddConfig = { showAddConfigDialog = true },
                     onOpenSpeedTest = { showSpeedTestSheet = true },
                     onOpenThemeSound = { showThemeSoundSheet = true }
                 )
 
                 1 -> GlobalNetworkScreen(
-                    servers = servers,
+                    servers = allServers,
+                    selectedServerId = selectedServerId,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
-                    onSelectServer = { selectedTab = 0 }
+                    onOpenAddConfig = { showAddConfigDialog = true },
+                    onSelectServer = { node ->
+                        selectedServerId = node.id
+                        selectedTab = 0
+                    }
                 )
 
                 2 -> MultiHopScreen(
@@ -163,6 +266,36 @@ fun DaniVpnCyberShieldApp() {
                 )
             }
 
+            if (showAddConfigDialog) {
+                AddCustomConfigDialog(
+                    savedConfigs = customConfigs,
+                    cardDark = cardDark,
+                    neonCyan = neonCyan,
+                    onSaveConfig = { newLink ->
+                        val cleaned = newLink.trim()
+                        if (cleaned.isNotEmpty()) {
+                            val updated = (customConfigs + cleaned).distinct()
+                            customConfigs = updated
+                            prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
+                            val newIdx = updated.indexOf(cleaned)
+                            if (newIdx >= 0) {
+                                selectedServerId = "custom_$newIdx"
+                            }
+                        }
+                        showAddConfigDialog = false
+                    },
+                    onDeleteConfig = { target ->
+                        val updated = customConfigs.filterNot { it == target }
+                        customConfigs = updated
+                        prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
+                        if (selectedServer.rawConfig == target) {
+                            selectedServerId = defaultServers.first().id
+                        }
+                    },
+                    onDismiss = { showAddConfigDialog = false }
+                )
+            }
+
             if (showSpeedTestSheet) {
                 FeatureModal(
                     title = "تست سرعت اختصاصی (Speed Test)",
@@ -171,7 +304,7 @@ fun DaniVpnCyberShieldApp() {
                     onDismiss = { showSpeedTestSheet = false }
                 ) {
                     Text(
-                        "ماژول تست سرعت (Ping / Download / Upload / نمودار پایداری) — هر زمان خواستی کد تست سرعت را اینجا وصل می‌کنیم.",
+                        "وضعیت فعلی: ${connectPhase.name} ($progressPercent%) • پینگ سرور: ${selectedServer.ping}",
                         color = Color(0xFFBAE6FD),
                         fontSize = 12.sp
                     )
@@ -186,7 +319,7 @@ fun DaniVpnCyberShieldApp() {
                     onDismiss = { showThemeSoundSheet = false }
                 ) {
                     Text(
-                        "ماژول تم‌های رنگی و افکت‌های صوتی — هر زمان خواستی کد تم و صدا را اینجا وصل می‌کنیم.",
+                        "پالت براق فعلی فعال است و رنگ‌ها و دکمه‌ها به صورت زنده نمایش داده می‌شوند.",
                         color = Color(0xFFDDD6FE),
                         fontSize = 12.sp
                     )
@@ -198,27 +331,44 @@ fun DaniVpnCyberShieldApp() {
 
 @Composable
 private fun QuantumCoreScreen(
-    isConnected: Boolean,
+    connectPhase: LinkConnectPhase,
+    progressPercent: Int,
     onToggleConnect: () -> Unit,
     seconds: Int,
+    selectedServer: ServerNode,
     cardDark: Color,
     neonCyan: Color,
     neonPurple: Color,
     onOpenServers: () -> Unit,
+    onOpenAddConfig: () -> Unit,
     onOpenSpeedTest: () -> Unit,
     onOpenThemeSound: () -> Unit
 ) {
+    val isConnected = connectPhase == LinkConnectPhase.CONNECTED
     val h = (seconds / 3600).toString().padStart(2, '0')
     val m = ((seconds % 3600) / 60).toString().padStart(2, '0')
     val s = (seconds % 60).toString().padStart(2, '0')
 
-    var orbitAngle by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isConnected) {
-        while (true) {
-            delay(35L)
-            orbitAngle = (orbitAngle + if (isConnected) 2.2f else 0.7f) % 360f
-        }
+    val fillRatio by animateFloatAsState(
+        targetValue = (progressPercent.coerceIn(0, 100) / 100f),
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "oval_progress_fill"
+    )
+
+    val phaseLabel = when (connectPhase) {
+        LinkConnectPhase.DISCONNECTED -> "READY • آماده اتصال"
+        LinkConnectPhase.ANALYZING -> "ANALYZING SERVER • تحلیل سرور ($progressPercent%)"
+        LinkConnectPhase.CONNECTING -> "CONNECTING • در حال اتصال ($progressPercent%)"
+        LinkConnectPhase.CONNECTED -> "CONNECTED • متصل (100%)"
     }
+
+    val glossyCardBrush = Brush.verticalGradient(
+        listOf(
+            Color(0xFF142A4A),
+            cardDark,
+            Color(0xFF070F1C)
+        )
+    )
 
     LazyColumn(
         modifier = Modifier
@@ -236,155 +386,153 @@ private fun QuantumCoreScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
                             .background(
                                 Brush.linearGradient(
-                                    listOf(neonCyan.copy(alpha = 0.25f), neonPurple.copy(alpha = 0.25f))
+                                    listOf(neonCyan.copy(alpha = 0.35f), neonPurple.copy(alpha = 0.3f))
                                 )
                             )
-                            .border(1.dp, neonCyan.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                            .border(1.2.dp, neonCyan.copy(alpha = 0.7f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = neonCyan)
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = Color.White)
                     }
                     Column {
                         Text("DANIVPN CYBER SHIELD", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        Text("ULTRA PRO • AI ROUTING", color = neonCyan, fontSize = 10.sp, letterSpacing = 1.sp)
+                        Text("ULTRA PRO • GLOSSY ENGINE", color = neonCyan, fontSize = 10.sp, letterSpacing = 1.sp)
                     }
                 }
-                IconButton(
-                    onClick = onOpenThemeSound,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(cardDark)
-                        .border(1.dp, neonCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                ) {
-                    Icon(Icons.Default.Palette, contentDescription = "Theme & Sound", tint = neonCyan)
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(
+                        onClick = onOpenAddConfig,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(glossyCardBrush)
+                            .border(1.2.dp, neonCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                    ) {
+                        Icon(Icons.Default.AddLink, contentDescription = "Custom Link", tint = neonCyan)
+                    }
+                    IconButton(
+                        onClick = onOpenThemeSound,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(glossyCardBrush)
+                            .border(1.2.dp, neonPurple.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                    ) {
+                        Icon(Icons.Default.Palette, contentDescription = "Theme & Sound", tint = Color.White)
+                    }
                 }
             }
         }
 
-        // هسته هولوگرافیک پیشرفته وسط صفحه
+        // کپسول وضعیت + درصد ۰ تا ۱۰۰ + دکمه بیضی براق اتصال
         item {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Surface(
+                    shape = CircleShape,
+                    color = cardDark,
+                    border = BorderStroke(1.3.dp, neonCyan.copy(alpha = 0.65f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "$progressPercent%",
+                            color = neonCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = phaseLabel,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                // دکمه بیضی/کپسولی براق با پر شدن ۰ تا ۱۰۰ و تایمر وسط
                 Box(
                     modifier = Modifier
-                        .size(236.dp)
+                        .width(142.dp)
+                        .height(216.dp)
+                        .clip(RoundedCornerShape(71.dp))
+                        .background(glossyCardBrush)
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.55f), neonCyan, neonPurple)
+                            ),
+                            shape = RoundedCornerShape(71.dp)
+                        )
                         .clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val maxR = size.minDimension / 2f
-
-                        // هاله نورانی مرکزی
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = if (isConnected) {
-                                    listOf(
-                                        neonCyan.copy(alpha = 0.34f),
-                                        Color(0xFF0284C7).copy(alpha = 0.14f),
-                                        Color.Transparent
-                                    )
-                                } else {
-                                    listOf(
-                                        Color(0xFF475569).copy(alpha = 0.22f),
-                                        Color.Transparent
-                                    )
-                                },
-                                center = center,
-                                radius = maxR
-                            ),
-                            radius = maxR,
-                            center = center
-                        )
-
-                        // حلقه بیرونی و قوس نئونی چرخان
-                        drawCircle(
-                            color = neonCyan.copy(alpha = 0.22f),
-                            radius = maxR * 0.90f,
-                            center = center,
-                            style = Stroke(width = 1.5.dp.toPx())
-                        )
-
-                        rotate(degrees = orbitAngle, pivot = center) {
-                            drawArc(
-                                brush = Brush.sweepGradient(
-                                    listOf(Color.Transparent, neonCyan, neonPurple, neonCyan)
+                        val filledH = size.height * fillRatio
+                        if (filledH > 0f) {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        neonCyan.copy(alpha = 0.42f),
+                                        Color(0xFF0284C7).copy(alpha = 0.65f)
+                                    ),
+                                    startY = size.height - filledH,
+                                    endY = size.height
                                 ),
-                                startAngle = 0f,
-                                sweepAngle = 140f,
-                                useCenter = false,
-                                topLeft = Offset(center.x - maxR * 0.90f, center.y - maxR * 0.90f),
-                                size = Size(maxR * 1.80f, maxR * 1.80f),
-                                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                                topLeft = Offset(0f, size.height - filledH),
+                                size = Size(size.width, filledH)
                             )
                         }
-
-                        // مدار بیضی هولوگرافیک
-                        rotate(degrees = -28f, pivot = center) {
-                            drawOval(
-                                color = neonCyan.copy(alpha = 0.35f),
-                                topLeft = Offset(center.x - maxR * 0.86f, center.y - maxR * 0.42f),
-                                size = Size(maxR * 1.72f, maxR * 0.84f),
-                                style = Stroke(width = 1.5.dp.toPx())
-                            )
-                        }
-
-                        // نقاط گره‌ای روی مدار
-                        for (i in 0..5) {
-                            val rad = Math.toRadians((i * 60.0) + orbitAngle)
-                            val px = center.x + (maxR * 0.72f * cos(rad)).toFloat()
-                            val py = center.y + (maxR * 0.72f * sin(rad)).toFloat()
-                            drawCircle(
-                                color = if (i % 2 == 0) neonCyan else neonPurple,
-                                radius = 3.5.dp.toPx(),
-                                center = Offset(px, py)
-                            )
-                        }
-
-                        // حلقه داخلی
-                        drawCircle(
-                            color = if (isConnected) neonCyan.copy(alpha = 0.55f) else Color.Gray.copy(alpha = 0.4f),
-                            radius = maxR * 0.54f,
-                            center = center,
-                            style = Stroke(width = 2.dp.toPx())
+                        // درخشش شیشه‌ای نیمه بالایی
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.24f),
+                                    Color.Transparent
+                                )
+                            ),
+                            topLeft = Offset(10.dp.toPx(), 10.dp.toPx()),
+                            size = Size(size.width - 20.dp.toPx(), size.height * 0.42f),
+                            cornerRadius = CornerRadius(58.dp.toPx(), 58.dp.toPx())
                         )
                     }
 
-                    // دکمه مرکزی درخشان
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    if (isConnected) {
-                                        listOf(Color(0xFF0891B2).copy(alpha = 0.85f), Color(0xFF1D4ED8).copy(alpha = 0.85f))
-                                    } else {
-                                        listOf(Color(0xFF0F172A), Color(0xFF1E293B))
-                                    }
-                                )
-                            )
-                            .border(
-                                width = 1.5.dp,
-                                brush = Brush.horizontalGradient(
-                                    listOf(neonCyan, neonPurple)
-                                ),
-                                shape = RoundedCornerShape(999.dp)
-                            )
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.PowerSettingsNew,
+                            contentDescription = "Connect",
+                            tint = if (isConnected) neonCyan else Color.White,
+                            modifier = Modifier.size(34.dp)
+                        )
                         Text(
-                            text = if (isConnected) "CONNECTED - ENCRYPTED" else "TAP TO CONNECT",
+                            text = if (isConnected) "$h:$m:$s" else "$progressPercent%",
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 10.5.sp,
-                            letterSpacing = 0.6.sp
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            text = when (connectPhase) {
+                                LinkConnectPhase.DISCONNECTED -> "CONNECT"
+                                LinkConnectPhase.ANALYZING -> "ANALYZING"
+                                LinkConnectPhase.CONNECTING -> "LINKING"
+                                LinkConnectPhase.CONNECTED -> "CONNECTED"
+                            },
+                            color = neonCyan,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            letterSpacing = 0.8.sp
                         )
                     }
                 }
@@ -414,15 +562,15 @@ private fun QuantumCoreScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(cardDark)
-                    .border(1.dp, neonCyan.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                    .background(glossyCardBrush)
+                    .border(1.dp, neonCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 MetricItem("Duration", if (isConnected) "$h:$m:$s" else "00:00:00", Color.White)
-                MetricItem("Current IP", "185.112.44.88", neonCyan)
-                MetricItem("Ping", "12 ms", Color(0xFF34D399))
-                MetricItem("Jitter", "1 ms", Color(0xFF60A5FA))
+                MetricItem("Current IP", if (isConnected) "185.112.44.88" else "0.0.0.0", neonCyan)
+                MetricItem("Ping", selectedServer.ping, Color(0xFF34D399))
+                MetricItem("Progress", "$progressPercent%", Color(0xFF60A5FA))
             }
         }
 
@@ -431,20 +579,29 @@ private fun QuantumCoreScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(cardDark, Color(0xFF0F1F38))
-                        )
-                    )
-                    .border(1.dp, neonCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .background(glossyCardBrush)
+                    .border(1.1.dp, neonCyan.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                     .clickable { onOpenServers() }
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text("🇩🇪 Frankfurt - Cyber Node #07 (AI Optimal)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("18% Load • VLESS / WireGuard v2", color = neonCyan, fontSize = 10.sp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${selectedServer.flag} ${selectedServer.name}",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${selectedServer.load} • ${selectedServer.tag} • افزودن کانفیگ دستی از لیست یا دکمه بالا",
+                        color = neonCyan,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = neonCyan)
             }
@@ -455,8 +612,8 @@ private fun QuantumCoreScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(cardDark)
-                    .border(1.dp, neonPurple.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+                    .background(glossyCardBrush)
+                    .border(1.dp, neonPurple.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -476,11 +633,11 @@ private fun QuantumCoreScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text("Download", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("482.4 Mbps", color = neonCyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(if (isConnected) "482.4 Mbps" else "0.0 Mbps", color = neonCyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     }
                     Column {
                         Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("195.8 Mbps", color = neonPurple, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(if (isConnected) "195.8 Mbps" else "0.0 Mbps", color = neonPurple, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     }
                 }
                 WaveChart(neonCyan = neonCyan, neonPurple = neonPurple)
@@ -490,11 +647,116 @@ private fun QuantumCoreScreen(
 }
 
 @Composable
-private fun GlobalNetworkScreen(
-    servers: List<ServerNode>,
+private fun AddCustomConfigDialog(
+    savedConfigs: List<String>,
     cardDark: Color,
     neonCyan: Color,
-    onSelectServer: () -> Unit
+    onSaveConfig: (String) -> Unit,
+    onDeleteConfig: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputText by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = cardDark,
+        title = {
+            Text(
+                "افزودن و ذخیره کد / لینک پروکسی",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "لینک vless:// ، vmess:// ، ss:// یا لینک اشتراک را وارد و ذخیره کنید تا در لیست سرورها بماند.",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 11.sp
+                )
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = { Text("vless://... یا لینک کانفیگ", fontSize = 11.sp) },
+                    singleLine = false,
+                    maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = neonCyan,
+                        unfocusedBorderColor = Color(0xFF475569),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    )
+                )
+
+                if (savedConfigs.isNotEmpty()) {
+                    Text(
+                        "کانفیگ‌های ذخیره‌شده (${savedConfigs.size}):",
+                        color = neonCyan,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
+                    savedConfigs.forEach { cfg ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = cfg,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { onDeleteConfig(cfg) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Delete",
+                                    tint = Color(0xFFF87171),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSaveConfig(inputText) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = neonCyan,
+                    contentColor = Color(0xFF040811)
+                )
+            ) {
+                Text("ذخیره", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("بستن", color = Color(0xFF94A3B8))
+            }
+        }
+    )
+}
+
+@Composable
+private fun GlobalNetworkScreen(
+    servers: List<ServerNode>,
+    selectedServerId: String,
+    cardDark: Color,
+    neonCyan: Color,
+    onOpenAddConfig: () -> Unit,
+    onSelectServer: (ServerNode) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -504,26 +766,68 @@ private fun GlobalNetworkScreen(
         contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
     ) {
         item {
-            Text("Global Mesh Network", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Search 12,000+ Nodes • AI Auto / Streaming 4K / Gaming", color = neonCyan, fontSize = 11.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Global Mesh Network", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("سرورهای آماده + کانفیگ‌های دستی ذخیره‌شده", color = neonCyan, fontSize = 11.sp)
+                }
+                Button(
+                    onClick = onOpenAddConfig,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = neonCyan.copy(alpha = 0.2f),
+                        contentColor = neonCyan
+                    )
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("افزودن کد", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
-        items(servers) { srv ->
+        items(servers, key = { it.id }) { srv ->
+            val isSelected = srv.id == selectedServerId
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(cardDark)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                    .clickable { onSelectServer() }
+                    .border(
+                        1.dp,
+                        if (isSelected) neonCyan else Color.White.copy(alpha = 0.1f),
+                        RoundedCornerShape(14.dp)
+                    )
+                    .clickable { onSelectServer(srv) }
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(srv.flag, fontSize = 22.sp)
                     Column {
-                        Text(srv.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text("${srv.ping} • ${srv.load} • ${srv.tag}", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text(
+                            srv.name,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            if (srv.isCustom) "کانفیگ دستی ذخیره‌شده • ${srv.tag}" else "${srv.ping} • ${srv.load} • ${srv.tag}",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Text(srv.ping, color = srv.sparkColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
