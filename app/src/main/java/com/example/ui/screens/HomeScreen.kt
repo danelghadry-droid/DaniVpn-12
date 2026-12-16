@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -54,14 +53,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -126,30 +125,31 @@ fun HomeScreen(
     val isLight = uiState.selectedThemePreset == AppThemePreset.CLEAN_WHITE
 
     var announcementDismissedLocal by rememberSaveable { mutableStateOf(false) }
-    val showAnnouncement = !uiState.isAnnouncementDismissed && !announcementDismissedLocal
+    val showAnnouncement = !announcementDismissedLocal
 
-    // تایمر زنده در زمان اتصال (اگر uiState.connectedSeconds در حال افزایش باشد از همان استفاده می‌کند وگرنه خودش می‌شمارد)
+    val stateSecondsLong: Long = uiState.connectedSeconds.toLong()
     var localElapsedSeconds by rememberSaveable(uiState.connectionStatus) {
-        mutableIntStateOf(uiState.connectedSeconds)
+        mutableLongStateOf(stateSecondsLong)
     }
-    LaunchedEffect(uiState.connectionStatus, uiState.connectedSeconds) {
-        if (uiState.connectedSeconds > localElapsedSeconds) {
-            localElapsedSeconds = uiState.connectedSeconds
+
+    LaunchedEffect(uiState.connectionStatus, stateSecondsLong) {
+        if (stateSecondsLong > localElapsedSeconds) {
+            localElapsedSeconds = stateSecondsLong
         }
         if (uiState.connectionStatus == ConnectionStatus.CONNECTED) {
             while (true) {
                 delay(1000L)
-                localElapsedSeconds = maxOf(localElapsedSeconds + 1, uiState.connectedSeconds)
+                localElapsedSeconds = maxOf(localElapsedSeconds + 1L, stateSecondsLong)
             }
         } else if (uiState.connectionStatus == ConnectionStatus.DISCONNECTED) {
-            localElapsedSeconds = 0
+            localElapsedSeconds = 0L
         }
     }
 
-    val displaySeconds = maxOf(uiState.connectedSeconds, localElapsedSeconds)
-    val hours = displaySeconds / 3600
-    val minutes = (displaySeconds % 3600) / 60
-    val seconds = displaySeconds % 60
+    val displaySeconds = maxOf(stateSecondsLong, localElapsedSeconds)
+    val hours = displaySeconds / 3600L
+    val minutes = (displaySeconds % 3600L) / 60L
+    val seconds = displaySeconds % 60L
     val formattedTimer = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
 
     val bgTop = palette.backgroundTop
@@ -164,6 +164,10 @@ fun HomeScreen(
     val selectedServer = uiState.selectedServer
     val serverTitle = "${selectedServer.countryNameFa} (${selectedServer.countryNameEn})"
     val serverSubInfo = "${selectedServer.id.uppercase(Locale.US)} • VLESS • Reality"
+    val serverBadgeCode = selectedServer.countryNameEn
+        .take(2)
+        .uppercase(Locale.US)
+        .ifBlank { "VPN" }
 
     Box(
         modifier = modifier
@@ -429,7 +433,7 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = selectedServer.countryCode.uppercase(Locale.US),
+                                    text = serverBadgeCode,
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
@@ -763,6 +767,13 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val pingText = uiState.serverPingTestResult.toString().trim()
+                val statusBannerText = if (pingText.isNotEmpty() && pingText != "null") {
+                    pingText
+                } else {
+                    "سرور انتخاب‌شده: ${selectedServer.id.uppercase(Locale.US)} (${selectedServer.countryNameFa}) • پینگ تقریبی: ${selectedServer.pingMs} ms"
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -770,8 +781,7 @@ fun HomeScreen(
                     border = BorderStroke(1.dp, borderCol.copy(alpha = 0.6f))
                 ) {
                     Text(
-                        text = uiState.serverPingTestResult?.ifBlank { null }
-                            ?: "سرور انتخاب‌شده: ${selectedServer.id.uppercase(Locale.US)} (${selectedServer.countryNameFa}) • پینگ تقریبی: ${selectedServer.pingMs} ms",
+                        text = statusBannerText,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp
