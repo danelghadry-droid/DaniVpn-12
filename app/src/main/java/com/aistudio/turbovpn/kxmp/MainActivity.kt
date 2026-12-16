@@ -169,14 +169,14 @@ fun DaniVpnCyberShieldApp() {
     var showAddConfigDialog by remember { mutableStateOf(false) }
     var isTestingNodes by remember { mutableStateOf(false) }
 
-    var customConfigs by remember {
-        val loadedSet = prefs.getStringSet("saved_configs", emptySet()) ?: emptySet()
+    var customConfigs: List<String> by remember {
+        val loadedSet: Set<String> = prefs.getStringSet("saved_configs", emptySet()) ?: emptySet()
         mutableStateOf(loadedSet.toList().sorted())
     }
 
     var pingOverrides by remember { mutableStateOf>(emptyMap()) }
 
-    val defaultServers = remember {
+    val defaultServers: List<VpnServerItem> = remember {
         listOf(
             VpnServerItem("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
             VpnServerItem("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
@@ -187,40 +187,49 @@ fun DaniVpnCyberShieldApp() {
         )
     }
 
-    val allServers = remember(defaultServers, customConfigs, pingOverrides) {
-        val manualNodes = customConfigs.mapIndexed { index, raw ->
-            val scheme = raw.substringBefore("://", "CUSTOM").uppercase(Locale.US)
-            val titlePart = raw.substringAfter("#", "").trim().ifBlank { "$scheme Server #${index + 1}" }
-            val nodeId = "custom_$index"
+    val allServers: List<VpnServerItem> = remember(defaultServers, customConfigs, pingOverrides) {
+        val manualNodes: List<VpnServerItem> = customConfigs.mapIndexed { index, raw ->
+            val schemeStr: String = if ("://" in raw) {
+                raw.substringBefore("://").uppercase(Locale.US)
+            } else {
+                "CUSTOM"
+            }
+            val titlePart: String = if ("#" in raw) {
+                raw.substringAfter("#").trim()
+            } else {
+                ""
+            }.ifBlank { "$schemeStr Server #${index + 1}" }
+            val nodeId: String = "custom_$index"
             VpnServerItem(
                 id = nodeId,
                 name = titlePart,
                 flag = "🔑",
                 ping = pingOverrides[nodeId] ?: "24ms",
                 load = "Custom",
-                tag = scheme,
+                tag = schemeStr,
                 sparkColor = Color(0xFF22D3EE),
                 isCustom = true
             )
         }
-        val mappedDefaults = defaultServers.map { item ->
-            pingOverrides[item.id]?.let { newPing -> item.copy(ping = newPing) } ?: item
+        val mappedDefaults: List<VpnServerItem> = defaultServers.map { item ->
+            val overrideVal: String? = pingOverrides[item.id]
+            if (overrideVal != null) item.copy(ping = overrideVal) else item
         }
         manualNodes + mappedDefaults
     }
 
     var selectedServerId by rememberSaveable { mutableStateOf("de-07") }
-    val selectedServer = remember(allServers, selectedServerId) {
+    val selectedServer: VpnServerItem = remember(allServers, selectedServerId) {
         allServers.firstOrNull { it.id == selectedServerId } ?: allServers.first()
     }
 
-    val quickProtocols = remember {
+    val quickProtocols: List<String> = remember {
         listOf("VLESS", "Reality", "XHTTP", "Trojan", "WireGuard", "Hysteria2", "TUIC")
     }
     var activeQuickProtocol by rememberSaveable { mutableStateOf("VLESS") }
     var radicalSpeedEnabled by rememberSaveable { mutableStateOf(true) }
 
-    val routingModes = remember {
+    val routingModes: List<String> = remember {
         listOf("Rule-Based", "Global", "Bypass LAN", "Ad-Block")
     }
     var selectedRoutingMode by rememberSaveable { mutableStateOf("Rule-Based") }
@@ -286,13 +295,13 @@ fun DaniVpnCyberShieldApp() {
             scope.launch {
                 isTestingNodes = true
                 delay(450L)
-                val updatedMap = allServers.mapIndexed { idx, node ->
+                val updatedMap: Map<String, String> = allServers.mapIndexed { idx, node ->
                     val baseMs = 11 + idx * 9 + Random.nextInt(1, 8)
                     node.id to "${baseMs}ms"
                 }.toMap()
                 pingOverrides = pingOverrides + updatedMap
                 val fastest = allServers.minByOrNull { node ->
-                    val raw = updatedMap[node.id] ?: node.ping
+                    val raw: String = updatedMap[node.id] ?: node.ping
                     raw.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 999
                 }
                 if (fastest != null) {
@@ -394,7 +403,7 @@ fun DaniVpnCyberShieldApp() {
                     cardDark = cardDark,
                     neonCyan = neonCyan,
                     onOpenAddConfig = { showAddConfigDialog = true },
-                    onSelectServer = { node ->
+                    onSelectServer = { node: VpnServerItem ->
                         selectedServerId = node.id
                         selectedTab = 0
                     }
@@ -420,10 +429,10 @@ fun DaniVpnCyberShieldApp() {
                     savedConfigs = customConfigs,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
-                    onSaveConfig = { newLink ->
+                    onSaveConfig = { newLink: String ->
                         val cleaned = newLink.trim()
                         if (cleaned.isNotEmpty()) {
-                            val updated = (customConfigs + cleaned).distinct()
+                            val updated: List<String> = (customConfigs + cleaned).distinct()
                             customConfigs = updated
                             prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
                             val newIdx = updated.indexOf(cleaned)
@@ -433,8 +442,8 @@ fun DaniVpnCyberShieldApp() {
                         }
                         showAddConfigDialog = false
                     },
-                    onDeleteConfig = { target ->
-                        val updated = customConfigs.filterNot { it == target }
+                    onDeleteConfig = { target: String ->
+                        val updated: List<String> = customConfigs.filterNot { item -> item == target }
                         customConfigs = updated
                         prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
                         selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: ""
@@ -961,7 +970,7 @@ private fun QuantumCoreScreen(
                     fontSize = 13.sp
                 )
                 LinearProgressIndicator(
-                    progress = { ratio },
+                    progress = ratio,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(7.dp)
@@ -1227,7 +1236,7 @@ private fun AddCustomConfigDialog(
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     )
-                    savedConfigs.forEach { cfg ->
+                    savedConfigs.forEach { cfg: String ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1320,7 +1329,7 @@ private fun GlobalNetworkScreen(
                 }
             }
         }
-        items(servers, key = { item -> item.id }) { srv ->
+        items(servers, key = { item -> item.id }) { srv: VpnServerItem ->
             val isSelected = srv.id == selectedServerId
             Row(
                 modifier = Modifier
