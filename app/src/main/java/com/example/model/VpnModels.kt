@@ -48,6 +48,16 @@ enum class AppThemePreset(
     val titleEn: String,
     val subtitleFa: String
 ) {
+    INDIGO_VIOLET(
+        titleFa = "سرمه‌ای و بنفش",
+        titleEn = "Indigo Violet",
+        subtitleFa = "سرمه‌ای عمیق با هاله بنفش-نیلی ملایم"
+    ),
+    CLEAN_WHITE(
+        titleFa = "سفید روشن",
+        titleEn = "Clean White",
+        subtitleFa = "پس‌زمینه سفید شفاف و مدرن با کنتراست تمیز"
+    ),
     STEEL_CHROME(
         titleFa = "استیل نقره‌ای",
         titleEn = "Steel Chrome",
