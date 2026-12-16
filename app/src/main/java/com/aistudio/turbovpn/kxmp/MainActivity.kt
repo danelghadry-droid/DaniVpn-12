@@ -50,14 +50,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class LinkConnectPhase {
+private enum class VpnConnectPhase {
     DISCONNECTED,
     ANALYZING,
     CONNECTING,
     CONNECTED
 }
 
-private data class AppServerNode(
+private data class VpnServerItem(
     val id: String,
     val name: String,
     val flag: String,
@@ -76,7 +76,7 @@ fun DaniVpnCyberShieldApp() {
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var connectPhase by remember { mutableStateOf(LinkConnectPhase.DISCONNECTED) }
+    var connectPhase by remember { mutableStateOf(VpnConnectPhase.DISCONNECTED) }
     var progressPercent by rememberSaveable { mutableIntStateOf(0) }
     var seconds by rememberSaveable { mutableIntStateOf(0) }
     var selectedProtocol by rememberSaveable { mutableStateOf("WireGuard (AI Opt)") }
@@ -85,31 +85,27 @@ fun DaniVpnCyberShieldApp() {
     var showThemeSoundSheet by remember { mutableStateOf(false) }
     var showAddConfigDialog by remember { mutableStateOf(false) }
 
-    var customConfigs by remember {
-        mutableStateOf(
-            prefs.getStringSet("saved_configs", emptySet())
-                ?.toList()
-                ?.sorted()
-                ?: emptyList()
-        )
+    var customConfigs: List<String> by remember {
+        val loadedSet: Set<String> = prefs.getStringSet("saved_configs", emptySet()) ?: emptySet()
+        mutableStateOf(loadedSet.toList().sorted())
     }
 
-    val defaultServers = remember {
+    val defaultServers: List<VpnServerItem> = remember {
         listOf(
-            AppServerNode("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
-            AppServerNode("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
-            AppServerNode("nl-02", "Amsterdam, NL - Core Node", "🇳🇱", "22ms", "25% load", "P2P Optimized", Color(0xFF38BDF8)),
-            AppServerNode("jp-04", "Tokyo, JP - Cyber Hub", "🇯🇵", "78ms", "31% load", "Low-Jitter Gaming", Color(0xFFF59E0B)),
-            AppServerNode("us-01", "New York, US - Star Node", "🇺🇸", "65ms", "28% load", "4K Streaming", Color(0xFFF59E0B)),
-            AppServerNode("sg-03", "Singapore - Node #03", "🇸🇬", "88ms", "22% load", "Fast Route", Color(0xFFEF4444))
+            VpnServerItem("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
+            VpnServerItem("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
+            VpnServerItem("nl-02", "Amsterdam, NL - Core Node", "🇳🇱", "22ms", "25% load", "P2P Optimized", Color(0xFF38BDF8)),
+            VpnServerItem("jp-04", "Tokyo, JP - Cyber Hub", "🇯🇵", "78ms", "31% load", "Low-Jitter Gaming", Color(0xFFF59E0B)),
+            VpnServerItem("us-01", "New York, US - Star Node", "🇺🇸", "65ms", "28% load", "4K Streaming", Color(0xFFF59E0B)),
+            VpnServerItem("sg-03", "Singapore - Node #03", "🇸🇬", "88ms", "22% load", "Fast Route", Color(0xFFEF4444))
         )
     }
 
-    val allServers = remember(defaultServers, customConfigs) {
-        val manualNodes = customConfigs.mapIndexed { index, raw ->
+    val allServers: List<VpnServerItem> = remember(defaultServers, customConfigs) {
+        val manualNodes: List<VpnServerItem> = customConfigs.mapIndexed { index, raw ->
             val scheme = raw.substringBefore("://", "CUSTOM").uppercase(Locale.US)
             val titlePart = raw.substringAfter("#", "").trim().ifBlank { "$scheme Server #${index + 1}" }
-            AppServerNode(
+            VpnServerItem(
                 id = "custom_$index",
                 name = titlePart,
                 flag = "🔑",
@@ -124,39 +120,39 @@ fun DaniVpnCyberShieldApp() {
     }
 
     var selectedServerId by rememberSaveable { mutableStateOf("de-07") }
-    val selectedServer = remember(allServers, selectedServerId) {
+    val selectedServer: VpnServerItem = remember(allServers, selectedServerId) {
         allServers.firstOrNull { it.id == selectedServerId } ?: defaultServers.first()
     }
 
     LaunchedEffect(connectPhase) {
         when (connectPhase) {
-            LinkConnectPhase.DISCONNECTED -> {
+            VpnConnectPhase.DISCONNECTED -> {
                 progressPercent = 0
                 seconds = 0
             }
-            LinkConnectPhase.ANALYZING -> {
+            VpnConnectPhase.ANALYZING -> {
                 progressPercent = 5
-                while (connectPhase == LinkConnectPhase.ANALYZING && progressPercent < 45) {
+                while (connectPhase == VpnConnectPhase.ANALYZING && progressPercent < 45) {
                     delay(80L)
                     progressPercent = (progressPercent + 8).coerceAtMost(45)
                 }
-                if (connectPhase == LinkConnectPhase.ANALYZING) {
-                    connectPhase = LinkConnectPhase.CONNECTING
+                if (connectPhase == VpnConnectPhase.ANALYZING) {
+                    connectPhase = VpnConnectPhase.CONNECTING
                 }
             }
-            LinkConnectPhase.CONNECTING -> {
-                while (connectPhase == LinkConnectPhase.CONNECTING && progressPercent < 96) {
+            VpnConnectPhase.CONNECTING -> {
+                while (connectPhase == VpnConnectPhase.CONNECTING && progressPercent < 96) {
                     delay(90L)
                     progressPercent = (progressPercent + 9).coerceAtMost(96)
                 }
-                if (connectPhase == LinkConnectPhase.CONNECTING) {
+                if (connectPhase == VpnConnectPhase.CONNECTING) {
                     progressPercent = 100
-                    connectPhase = LinkConnectPhase.CONNECTED
+                    connectPhase = VpnConnectPhase.CONNECTED
                 }
             }
-            LinkConnectPhase.CONNECTED -> {
+            VpnConnectPhase.CONNECTED -> {
                 progressPercent = 100
-                while (connectPhase == LinkConnectPhase.CONNECTED) {
+                while (connectPhase == VpnConnectPhase.CONNECTED) {
                     delay(1000L)
                     seconds += 1
                 }
@@ -166,10 +162,10 @@ fun DaniVpnCyberShieldApp() {
 
     val onToggleConnect: () -> Unit = {
         connectPhase = when (connectPhase) {
-            LinkConnectPhase.DISCONNECTED -> LinkConnectPhase.ANALYZING
-            LinkConnectPhase.ANALYZING,
-            LinkConnectPhase.CONNECTING,
-            LinkConnectPhase.CONNECTED -> LinkConnectPhase.DISCONNECTED
+            VpnConnectPhase.DISCONNECTED -> VpnConnectPhase.ANALYZING
+            VpnConnectPhase.ANALYZING,
+            VpnConnectPhase.CONNECTING,
+            VpnConnectPhase.CONNECTED -> VpnConnectPhase.DISCONNECTED
         }
     }
 
@@ -241,7 +237,7 @@ fun DaniVpnCyberShieldApp() {
                     cardDark = cardDark,
                     neonCyan = neonCyan,
                     onOpenAddConfig = { showAddConfigDialog = true },
-                    onSelectServer = { node ->
+                    onSelectServer = { node: VpnServerItem ->
                         selectedServerId = node.id
                         selectedTab = 0
                     }
@@ -267,10 +263,10 @@ fun DaniVpnCyberShieldApp() {
                     savedConfigs = customConfigs,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
-                    onSaveConfig = { newLink ->
+                    onSaveConfig = { newLink: String ->
                         val cleaned = newLink.trim()
                         if (cleaned.isNotEmpty()) {
-                            val updated = (customConfigs + cleaned).distinct()
+                            val updated: List<String> = (customConfigs + cleaned).distinct()
                             customConfigs = updated
                             prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
                             val newIdx = updated.indexOf(cleaned)
@@ -280,8 +276,8 @@ fun DaniVpnCyberShieldApp() {
                         }
                         showAddConfigDialog = false
                     },
-                    onDeleteConfig = { target ->
-                        val updated = customConfigs.filterNot { it == target }
+                    onDeleteConfig = { target: String ->
+                        val updated: List<String> = customConfigs.filterNot { item -> item == target }
                         customConfigs = updated
                         prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
                         selectedServerId = defaultServers.first().id
@@ -325,11 +321,11 @@ fun DaniVpnCyberShieldApp() {
 
 @Composable
 private fun QuantumCoreScreen(
-    connectPhase: LinkConnectPhase,
+    connectPhase: VpnConnectPhase,
     progressPercent: Int,
     onToggleConnect: () -> Unit,
     seconds: Int,
-    selectedServer: AppServerNode,
+    selectedServer: VpnServerItem,
     cardDark: Color,
     neonCyan: Color,
     neonPurple: Color,
@@ -338,7 +334,7 @@ private fun QuantumCoreScreen(
     onOpenSpeedTest: () -> Unit,
     onOpenThemeSound: () -> Unit
 ) {
-    val isConnected = connectPhase == LinkConnectPhase.CONNECTED
+    val isConnected = connectPhase == VpnConnectPhase.CONNECTED
     val h = (seconds / 3600).toString().padStart(2, '0')
     val m = ((seconds % 3600) / 60).toString().padStart(2, '0')
     val s = (seconds % 60).toString().padStart(2, '0')
@@ -350,10 +346,10 @@ private fun QuantumCoreScreen(
     )
 
     val phaseLabel = when (connectPhase) {
-        LinkConnectPhase.DISCONNECTED -> "READY • آماده اتصال"
-        LinkConnectPhase.ANALYZING -> "ANALYZING SERVER • تحلیل سرور ($progressPercent%)"
-        LinkConnectPhase.CONNECTING -> "CONNECTING • در حال اتصال ($progressPercent%)"
-        LinkConnectPhase.CONNECTED -> "CONNECTED • متصل (100%)"
+        VpnConnectPhase.DISCONNECTED -> "READY • آماده اتصال"
+        VpnConnectPhase.ANALYZING -> "ANALYZING SERVER • تحلیل سرور ($progressPercent%)"
+        VpnConnectPhase.CONNECTING -> "CONNECTING • در حال اتصال ($progressPercent%)"
+        VpnConnectPhase.CONNECTED -> "CONNECTED • متصل (100%)"
     }
 
     val glossyCardBrush = Brush.verticalGradient(
@@ -515,10 +511,10 @@ private fun QuantumCoreScreen(
                         )
                         Text(
                             text = when (connectPhase) {
-                                LinkConnectPhase.DISCONNECTED -> "CONNECT"
-                                LinkConnectPhase.ANALYZING -> "ANALYZING"
-                                LinkConnectPhase.CONNECTING -> "LINKING"
-                                LinkConnectPhase.CONNECTED -> "CONNECTED"
+                                VpnConnectPhase.DISCONNECTED -> "CONNECT"
+                                VpnConnectPhase.ANALYZING -> "ANALYZING"
+                                VpnConnectPhase.CONNECTING -> "LINKING"
+                                VpnConnectPhase.CONNECTED -> "CONNECTED"
                             },
                             color = neonCyan,
                             fontWeight = FontWeight.Bold,
@@ -687,7 +683,7 @@ private fun AddCustomConfigDialog(
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     )
-                    savedConfigs.forEach { cfg ->
+                    savedConfigs.forEach { cfg: String ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -742,12 +738,12 @@ private fun AddCustomConfigDialog(
 
 @Composable
 private fun GlobalNetworkScreen(
-    servers: List<AppServerNode>,
+    servers: List<VpnServerItem>,
     selectedServerId: String,
     cardDark: Color,
     neonCyan: Color,
     onOpenAddConfig: () -> Unit,
-    onSelectServer: (AppServerNode) -> Unit
+    onSelectServer: (VpnServerItem) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -780,7 +776,7 @@ private fun GlobalNetworkScreen(
                 }
             }
         }
-        items(servers, key = { it.id }) { srv ->
+        items(servers, key = { item -> item.id }) { srv: VpnServerItem ->
             val isSelected = srv.id == selectedServerId
             Row(
                 modifier = Modifier
