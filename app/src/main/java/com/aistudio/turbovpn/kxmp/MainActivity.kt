@@ -13,17 +13,71 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +87,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -41,7 +96,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,11 +130,32 @@ private data class VpnServerItem(
     val isCustom: Boolean = false
 )
 
+private data class AppThemePreset(
+    val id: String,
+    val title: String,
+    val primary: Color,
+    val secondary: Color
+)
+
 @Composable
 fun DaniVpnCyberShieldApp() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val prefs = remember(context) {
         context.getSharedPreferences("danivpn_custom_links", Context.MODE_PRIVATE)
+    }
+
+    val themePresets = remember {
+        listOf(
+            AppThemePreset("cobalt", "Midnight Cobalt • کبالت", Color(0xFF22D3EE), Color(0xFF818CF8)),
+            AppThemePreset("gold", "Obsidian Gold • طلایی", Color(0xFFFBBF24), Color(0xFF38BDF8)),
+            AppThemePreset("emerald", "Titanium Emerald • زمردی", Color(0xFF10B981), Color(0xFF22D3EE)),
+            AppThemePreset("crimson", "Crimson Carbon • یاقوتی", Color(0xFFFB7185), Color(0xFFC084FC))
+        )
+    }
+    var selectedThemeId by rememberSaveable { mutableStateOf("cobalt") }
+    val activeTheme = remember(themePresets, selectedThemeId) {
+        themePresets.firstOrNull { it.id == selectedThemeId } ?: themePresets.first()
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -86,13 +167,16 @@ fun DaniVpnCyberShieldApp() {
     var showSpeedTestSheet by remember { mutableStateOf(false) }
     var showThemeSoundSheet by remember { mutableStateOf(false) }
     var showAddConfigDialog by remember { mutableStateOf(false) }
+    var isTestingNodes by remember { mutableStateOf(false) }
 
-    var customConfigs: List<String> by remember {
-        val loadedSet: Set<String> = prefs.getStringSet("saved_configs", emptySet()) ?: emptySet()
+    var customConfigs by remember {
+        val loadedSet = prefs.getStringSet("saved_configs", emptySet()) ?: emptySet()
         mutableStateOf(loadedSet.toList().sorted())
     }
 
-    val defaultServers: List<VpnServerItem> = remember {
+    var pingOverrides by remember { mutableStateOf>(emptyMap()) }
+
+    val defaultServers = remember {
         listOf(
             VpnServerItem("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
             VpnServerItem("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
@@ -103,30 +187,33 @@ fun DaniVpnCyberShieldApp() {
         )
     }
 
-    val allServers: List<VpnServerItem> = remember(defaultServers, customConfigs) {
-        val manualNodes: List<VpnServerItem> = customConfigs.mapIndexed { index, raw ->
+    val allServers = remember(defaultServers, customConfigs, pingOverrides) {
+        val manualNodes = customConfigs.mapIndexed { index, raw ->
             val scheme = raw.substringBefore("://", "CUSTOM").uppercase(Locale.US)
             val titlePart = raw.substringAfter("#", "").trim().ifBlank { "$scheme Server #${index + 1}" }
+            val nodeId = "custom_$index"
             VpnServerItem(
-                id = "custom_$index",
+                id = nodeId,
                 name = titlePart,
                 flag = "🔑",
-                ping = "24ms",
+                ping = pingOverrides[nodeId] ?: "24ms",
                 load = "Custom",
                 tag = scheme,
                 sparkColor = Color(0xFF22D3EE),
                 isCustom = true
             )
         }
-        manualNodes + defaultServers
+        val mappedDefaults = defaultServers.map { item ->
+            pingOverrides[item.id]?.let { newPing -> item.copy(ping = newPing) } ?: item
+        }
+        manualNodes + mappedDefaults
     }
 
     var selectedServerId by rememberSaveable { mutableStateOf("de-07") }
-    val selectedServer: VpnServerItem = remember(allServers, selectedServerId) {
-        allServers.firstOrNull { it.id == selectedServerId } ?: defaultServers.first()
+    val selectedServer = remember(allServers, selectedServerId) {
+        allServers.firstOrNull { it.id == selectedServerId } ?: allServers.first()
     }
 
-    // متغیرهای پروتکل‌ها، رادیکال سرعت، مسیریابی و اشتراک
     val quickProtocols = remember {
         listOf("VLESS", "Reality", "XHTTP", "Trojan", "WireGuard", "Hysteria2", "TUIC")
     }
@@ -195,18 +282,31 @@ fun DaniVpnCyberShieldApp() {
     }
 
     val onSelectFastestNode: () -> Unit = {
-        val fastest = allServers.minByOrNull {
-            it.ping.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 999
-        }
-        if (fastest != null) {
-            selectedServerId = fastest.id
+        if (!isTestingNodes) {
+            scope.launch {
+                isTestingNodes = true
+                delay(450L)
+                val updatedMap = allServers.mapIndexed { idx, node ->
+                    val baseMs = 11 + idx * 9 + Random.nextInt(1, 8)
+                    node.id to "${baseMs}ms"
+                }.toMap()
+                pingOverrides = pingOverrides + updatedMap
+                val fastest = allServers.minByOrNull { node ->
+                    val raw = updatedMap[node.id] ?: node.ping
+                    raw.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 999
+                }
+                if (fastest != null) {
+                    selectedServerId = fastest.id
+                }
+                isTestingNodes = false
+            }
         }
     }
 
     val bgDark = Color(0xFF040811)
     val cardDark = Color(0xFF0B1628)
-    val neonCyan = Color(0xFF22D3EE)
-    val neonPurple = Color(0xFF818CF8)
+    val neonCyan = activeTheme.primary
+    val neonPurple = activeTheme.secondary
 
     Scaffold(
         containerColor = bgDark,
@@ -265,6 +365,7 @@ fun DaniVpnCyberShieldApp() {
                     radicalSpeedEnabled = radicalSpeedEnabled,
                     onToggleRadicalSpeed = { radicalSpeedEnabled = it },
                     onSelectFastestNode = onSelectFastestNode,
+                    isTestingNodes = isTestingNodes,
                     routingModes = routingModes,
                     selectedRoutingMode = selectedRoutingMode,
                     onSelectRoutingMode = { selectedRoutingMode = it },
@@ -293,7 +394,7 @@ fun DaniVpnCyberShieldApp() {
                     cardDark = cardDark,
                     neonCyan = neonCyan,
                     onOpenAddConfig = { showAddConfigDialog = true },
-                    onSelectServer = { node: VpnServerItem ->
+                    onSelectServer = { node ->
                         selectedServerId = node.id
                         selectedTab = 0
                     }
@@ -319,10 +420,10 @@ fun DaniVpnCyberShieldApp() {
                     savedConfigs = customConfigs,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
-                    onSaveConfig = { newLink: String ->
+                    onSaveConfig = { newLink ->
                         val cleaned = newLink.trim()
                         if (cleaned.isNotEmpty()) {
-                            val updated: List<String> = (customConfigs + cleaned).distinct()
+                            val updated = (customConfigs + cleaned).distinct()
                             customConfigs = updated
                             prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
                             val newIdx = updated.indexOf(cleaned)
@@ -332,44 +433,36 @@ fun DaniVpnCyberShieldApp() {
                         }
                         showAddConfigDialog = false
                     },
-                    onDeleteConfig = { target: String ->
-                        val updated: List<String> = customConfigs.filterNot { item -> item == target }
+                    onDeleteConfig = { target ->
+                        val updated = customConfigs.filterNot { it == target }
                         customConfigs = updated
                         prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
-                        selectedServerId = defaultServers.first().id
+                        selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: ""
                     },
                     onDismiss = { showAddConfigDialog = false }
                 )
             }
 
             if (showSpeedTestSheet) {
-                FeatureModal(
-                    title = "تست سرعت اختصاصی (Speed Test)",
+                SpeedometerModal(
+                    serverPing = selectedServer.ping,
+                    radicalSpeedEnabled = radicalSpeedEnabled,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
+                    neonPurple = neonPurple,
                     onDismiss = { showSpeedTestSheet = false }
-                ) {
-                    Text(
-                        "وضعیت فعلی: ${connectPhase.name} ($progressPercent%) • پینگ سرور: ${selectedServer.ping} • رادیکال سرعت: ${if (radicalSpeedEnabled) "روشن" else "خاموش"}",
-                        color = Color(0xFFBAE6FD),
-                        fontSize = 12.sp
-                    )
-                }
+                )
             }
 
             if (showThemeSoundSheet) {
-                FeatureModal(
-                    title = "شخصی‌سازی تم و افکت صوتی",
+                ThemeCustomizerModal(
+                    presets = themePresets,
+                    selectedThemeId = selectedThemeId,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
+                    onSelectTheme = { selectedThemeId = it },
                     onDismiss = { showThemeSoundSheet = false }
-                ) {
-                    Text(
-                        "پالت براق فعلی فعال است و رنگ‌ها و دکمه‌ها به صورت زنده نمایش داده می‌شوند.",
-                        color = Color(0xFFDDD6FE),
-                        fontSize = 12.sp
-                    )
-                }
+                )
             }
         }
     }
@@ -391,6 +484,7 @@ private fun QuantumCoreScreen(
     radicalSpeedEnabled: Boolean,
     onToggleRadicalSpeed: (Boolean) -> Unit,
     onSelectFastestNode: () -> Unit,
+    isTestingNodes: Boolean,
     routingModes: List<String>,
     selectedRoutingMode: String,
     onSelectRoutingMode: (String) -> Unit,
@@ -550,7 +644,7 @@ private fun QuantumCoreScreen(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
                                         neonCyan.copy(alpha = 0.42f),
-                                        Color(0xFF0284C7).copy(alpha = 0.65f)
+                                        neonPurple.copy(alpha = 0.65f)
                                     ),
                                     startY = size.height - filledH,
                                     endY = size.height
@@ -623,7 +717,6 @@ private fun QuantumCoreScreen(
             }
         }
 
-        // نوار انتخاب سریع پروتکل‌ها
         item {
             Row(
                 modifier = Modifier
@@ -638,10 +731,10 @@ private fun QuantumCoreScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { onSelectQuickProtocol(proto) },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) goldAccent else cardDark,
+                        color = if (isSelected) neonCyan else cardDark,
                         border = BorderStroke(
                             1.dp,
-                            if (isSelected) Color(0xFFFDE68A) else neonCyan.copy(alpha = 0.25f)
+                            if (isSelected) Color.White.copy(alpha = 0.6f) else neonCyan.copy(alpha = 0.25f)
                         )
                     ) {
                         Text(
@@ -669,18 +762,17 @@ private fun QuantumCoreScreen(
                 MetricItem("Duration", if (isConnected) "$h:$m:$s" else "00:00:00", Color.White)
                 MetricItem("Current IP", if (isConnected) "185.112.44.88" else "0.0.0.0", neonCyan)
                 MetricItem("Ping", selectedServer.ping, Color(0xFF34D399))
-                MetricItem("Progress", "$progressPercent%", Color(0xFF60A5FA))
+                MetricItem("Progress", "$progressPercent%", neonPurple)
             }
         }
 
-        // کارت سرور انتخابی + انتخاب سریع‌ترین سرور
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(glossyCardBrush)
-                    .border(1.1.dp, goldAccent.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    .border(1.1.dp, neonCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -693,7 +785,7 @@ private fun QuantumCoreScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${selectedServer.flag}${selectedServer.name}",
+                            text = "${selectedServer.flag} ${selectedServer.name}",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
@@ -701,21 +793,21 @@ private fun QuantumCoreScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${selectedServer.load} • ${selectedServer.tag} •$activeQuickProtocol",
+                            text = "${selectedServer.load} • Ping: ${selectedServer.ping} • $activeQuickProtocol",
                             color = neonCyan,
                             fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = goldAccent)
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = neonCyan)
                 }
 
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { onSelectFastestNode() },
+                        .clickable(enabled = !isTestingNodes) { onSelectFastestNode() },
                     shape = RoundedCornerShape(12.dp),
                     color = neonCyan.copy(alpha = 0.14f),
                     border = BorderStroke(1.dp, neonCyan.copy(alpha = 0.45f))
@@ -725,7 +817,7 @@ private fun QuantumCoreScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "⚡ AUTO-SELECT FASTEST NODE",
+                            text = if (isTestingNodes) "TESTING NODES LATENCY..." else "AUTO-SELECT FASTEST NODE",
                             color = neonCyan,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 11.sp
@@ -735,7 +827,6 @@ private fun QuantumCoreScreen(
             }
         }
 
-        // سرعت لحظه‌ای + کلید رادیکال سرعت
         item {
             val multiplier = if (radicalSpeedEnabled) 2.2f else 1.0f
             val dlSpeed = if (isConnected) String.format(Locale.US, "%.1f", 218.4f * multiplier) else "0.0"
@@ -757,7 +848,7 @@ private fun QuantumCoreScreen(
                 ) {
                     Text("Live Analytics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(
-                        "تست سرعت اختصاصی ›",
+                        "تست سرعت کیلومتری",
                         color = neonCyan,
                         fontSize = 11.sp,
                         modifier = Modifier.clickable { onOpenSpeedTest() }
@@ -770,7 +861,7 @@ private fun QuantumCoreScreen(
                     }
                     Column {
                         Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("$ulSpeed Mbps", color = goldAccent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text("$ulSpeed Mbps", color = neonPurple, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     }
                 }
                 WaveChart(neonCyan = neonCyan, neonPurple = neonPurple)
@@ -785,7 +876,7 @@ private fun QuantumCoreScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (radicalSpeedEnabled) "⚡ رادیکال سرعت روشن (RADICAL SPEED: ON)" else "⚡ رادیکال سرعت خاموش",
+                        text = if (radicalSpeedEnabled) "رادیکال سرعت روشن (RADICAL SPEED: ON)" else "رادیکال سرعت خاموش",
                         color = if (radicalSpeedEnabled) goldAccent else Color(0xFF94A3B8),
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
@@ -798,7 +889,6 @@ private fun QuantumCoreScreen(
             }
         }
 
-        // حالت‌های مسیریابی و سوییچ‌های امنیتی
         item {
             Column(
                 modifier = Modifier
@@ -840,13 +930,12 @@ private fun QuantumCoreScreen(
 
                 QuickToggleRow("Split Tunneling (تقسیم تونل)", splitTunnelingEnabled, onToggleSplitTunneling, neonCyan)
                 QuickToggleRow("Kill Switch (کیل‌سوئیچ)", killSwitchEnabled, onToggleKillSwitch, neonCyan)
-                QuickToggleRow("Fragmentation / Anti-DPI", antiDpiEnabled, onToggleAntiDpi, goldAccent)
+                QuickToggleRow("Fragmentation / Anti-DPI", antiDpiEnabled, onToggleAntiDpi, neonPurple)
                 QuickToggleRow("Custom DNS (1.1.1.1)", customDnsEnabled, onToggleCustomDns, neonCyan)
                 QuickToggleRow("IPv6 Tunneling", ipv6Enabled, onToggleIpv6, neonCyan)
             }
         }
 
-        // وضعیت حجم و اشتراک
         item {
             val ratio = (remainingGb / totalGb).coerceIn(0f, 1f)
             Column(
@@ -854,7 +943,7 @@ private fun QuantumCoreScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(glossyCardBrush)
-                    .border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                    .border(1.dp, neonCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -862,8 +951,8 @@ private fun QuantumCoreScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("SUBSCRIPTION • VIP ACTIVE", color = goldAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text("Expires in $remainingDays Days", color = neonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("SUBSCRIPTION • VIP ACTIVE", color = neonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Expires in $remainingDays Days", color = neonPurple, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
                 Text(
                     text = String.format(Locale.US, "%.1f GB / %.0f GB Remaining", remainingGb, totalGb),
@@ -877,9 +966,182 @@ private fun QuantumCoreScreen(
                         .fillMaxWidth()
                         .height(7.dp)
                         .clip(RoundedCornerShape(6.dp)),
-                    color = goldAccent,
+                    color = neonCyan,
                     trackColor = Color.White.copy(alpha = 0.1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedometerModal(
+    serverPing: String,
+    radicalSpeedEnabled: Boolean,
+    cardDark: Color,
+    neonCyan: Color,
+    neonPurple: Color,
+    onDismiss: () -> Unit
+) {
+    var runningTest by remember { mutableStateOf(true) }
+    var measuredMbps by remember { mutableStateOf(if (radicalSpeedEnabled) 318.4f else 142.8f) }
+
+    LaunchedEffect(runningTest) {
+        if (!runningTest) return@LaunchedEffect
+        val baseMax = if (radicalSpeedEnabled) 365f else 175f
+        for (i in 1..12) {
+            delay(160L)
+            measuredMbps = (baseMax * (0.45f + Random.nextFloat() * 0.55f)).coerceIn(20f, baseMax)
+        }
+        measuredMbps = if (radicalSpeedEnabled) 342.8f else 156.4f
+        runningTest = false
+    }
+
+    val sweepFraction by animateFloatAsState(
+        targetValue = (measuredMbps / 400f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 220),
+        label = "speedometer_sweep"
+    )
+
+    FeatureModal(
+        title = "تست سرعت کیلومتری (Speedometer)",
+        cardDark = cardDark,
+        neonCyan = neonCyan,
+        onDismiss = onDismiss
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(180.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeW = 14.dp.toPx()
+                    val pad = strokeW / 2f + 6.dp.toPx()
+                    val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
+                    val startAngle = 135f
+                    val totalSweep = 270f
+
+                    drawArc(
+                        color = Color.White.copy(alpha = 0.12f),
+                        startAngle = startAngle,
+                        sweepAngle = totalSweep,
+                        useCenter = false,
+                        topLeft = Offset(pad, pad),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        brush = Brush.sweepGradient(listOf(neonCyan, neonPurple, neonCyan)),
+                        startAngle = startAngle,
+                        sweepAngle = totalSweep * sweepFraction,
+                        useCenter = false,
+                        topLeft = Offset(pad, pad),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                    )
+
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val angleRad = (startAngle + totalSweep * sweepFraction) * PI / 180.0
+                    val needleLen = size.minDimension * 0.34f
+                    drawLine(
+                        color = Color.White,
+                        start = center,
+                        end = Offset(
+                            x = center.x + (needleLen * cos(angleRad)).toFloat(),
+                            y = center.y + (needleLen * sin(angleRad)).toFloat()
+                        ),
+                        strokeWidth = 3.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color = neonCyan, radius = 6.dp.toPx(), center = center)
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(top = 48.dp)
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%.1f", measuredMbps),
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 20.sp
+                    )
+                    Text("Mbps", color = neonCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Text(
+                text = "Ping: $serverPing • Jitter: 2ms • ${if (radicalSpeedEnabled) "Radical Speed ON" else "Standard Mode"}",
+                color = Color(0xFFCBD5E1),
+                fontSize = 11.sp
+            )
+
+            Button(
+                onClick = { runningTest = true },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = neonCyan,
+                    contentColor = Color(0xFF040811)
+                )
+            ) {
+                Text(if (runningTest) "در حال سنجش..." else "شروع مجدد تست", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeCustomizerModal(
+    presets: List<AppThemePreset>,
+    selectedThemeId: String,
+    cardDark: Color,
+    neonCyan: Color,
+    onSelectTheme: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    FeatureModal(
+        title = "تغییر رنگ پوسته برنامه (Theme Customizer)",
+        cardDark = cardDark,
+        neonCyan = neonCyan,
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            presets.forEach { preset ->
+                val isCurrent = preset.id == selectedThemeId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isCurrent) preset.primary.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f))
+                        .border(
+                            1.dp,
+                            if (isCurrent) preset.primary else Color.White.copy(alpha = 0.1f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { onSelectTheme(preset.id) }
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(preset.primary, preset.secondary)))
+                        )
+                        Text(preset.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    if (isCurrent) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = preset.primary)
+                    }
+                }
             }
         }
     }
@@ -965,7 +1227,7 @@ private fun AddCustomConfigDialog(
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     )
-                    savedConfigs.forEach { cfg: String ->
+                    savedConfigs.forEach { cfg ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1058,7 +1320,7 @@ private fun GlobalNetworkScreen(
                 }
             }
         }
-        items(servers, key = { item -> item.id }) { srv: VpnServerItem ->
+        items(servers, key = { item -> item.id }) { srv ->
             val isSelected = srv.id == selectedServerId
             Row(
                 modifier = Modifier
@@ -1085,4 +1347,235 @@ private fun GlobalNetworkScreen(
                         Text(
                             srv.name,
                             color = Color.White,
-                            
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            if (srv.isCustom) "کانفیگ دستی ذخیره‌شده • ${srv.tag}" else "${srv.ping} • ${srv.load} • ${srv.tag}",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Text(srv.ping, color = srv.sparkColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiHopScreen(
+    selectedProtocol: String,
+    onSelectProtocol: (String) -> Unit,
+    cardDark: Color,
+    neonCyan: Color
+) {
+    val protocols = listOf(
+        "WireGuard (AI Opt)",
+        "VLESS / Shadowsocks",
+        "OpenVPN (Stealth)",
+        "Tor over VPN",
+        "Quantum-Resistant UDP"
+    )
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
+    ) {
+        item {
+            Text("Multi-Hop & Protocol Suite", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Triple-Hop Privacy Mode [ACTIVE]", color = neonCyan, fontSize = 11.sp)
+        }
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(cardDark)
+                    .border(1.dp, neonCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Entry Node", color = neonCyan, fontSize = 10.sp)
+                    Text("🇸🇪 Stockholm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Column {
+                    Text("Transit Node", color = neonCyan, fontSize = 10.sp)
+                    Text("🇨🇭 Geneva", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Column {
+                    Text("Exit Node", color = neonCyan, fontSize = 10.sp)
+                    Text("🇩🇪 Frankfurt", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+        items(protocols) { proto ->
+            val active = proto == selectedProtocol
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (active) neonCyan.copy(alpha = 0.14f) else cardDark)
+                    .border(1.dp, if (active) neonCyan else Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                    .clickable { onSelectProtocol(proto) }
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(proto, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Switch(checked = active, onCheckedChange = { onSelectProtocol(proto) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecurityHubScreen(
+    cardDark: Color,
+    neonCyan: Color,
+    onOpenSpeedTest: () -> Unit,
+    onOpenThemeSound: () -> Unit
+) {
+    val features: List<Triple<String, String, ImageVector>> = listOf(
+        Triple("Network Kill Switch", "Instant network block on disconnect [ALWAYS ON]", Icons.Default.Lock),
+        Triple("Split Tunneling (App Bypass)", "7 apps bypassed, customized rules", Icons.Default.CallSplit),
+        Triple("DPI Bypass / Stealth Mode", "Obfuscated traffic masquerading as normal HTTPS", Icons.Default.VisibilityOff),
+        Triple("Threat & Ad Shield", "Blocks malicious IPs, ads, trackers (412 blocked today)", Icons.Default.Shield),
+        Triple("DNS & IPv6 Leak Shield", "0 leaks detected, encrypted queries", Icons.Default.Dns)
+    )
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
+    ) {
+        item {
+            Text("Security Hub & Analytics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Overall Security Score: 99.8% (Maximum)", color = Color(0xFF34D399), fontSize = 11.sp)
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onOpenSpeedTest,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = neonCyan.copy(alpha = 0.2f), contentColor = neonCyan)
+                ) {
+                    Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("تست سرعت", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onOpenThemeSound,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF818CF8).copy(alpha = 0.22f), contentColor = Color(0xFFC7D2FE))
+                ) {
+                    Icon(Icons.Default.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("تم و صدا", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        items(features) { (title, desc, icon) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cardDark)
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(icon, contentDescription = title, tint = neonCyan)
+                Column {
+                    Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(desc, color = Color(0xFF94A3B8), fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeatureModal(
+    title: String,
+    cardDark: Color,
+    neonCyan: Color,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.78f))
+            .clickable { onDismiss() }
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(cardDark)
+                .border(1.dp, neonCyan.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                .clickable(enabled = false) {}
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.LightGray)
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MetricItem(label: String, value: String, valueColor: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp)
+        Text(value, color = valueColor, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun WaveChart(neonCyan: Color, neonPurple: Color) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+    ) {
+        val w = size.width
+        val h = size.height
+        val cyanPath = Path().apply {
+            moveTo(0f, h * 0.78f)
+            cubicTo(w * 0.22f, h * 0.15f, w * 0.42f, h * 0.85f, w * 0.65f, h * 0.30f)
+            cubicTo(w * 0.82f, h * 0.08f, w * 0.92f, h * 0.55f, w, h * 0.18f)
+        }
+        val purplePath = Path().apply {
+            moveTo(0f, h * 0.90f)
+            cubicTo(w * 0.25f, h * 0.55f, w * 0.5f, h * 0.88f, w * 0.75f, h * 0.48f)
+            cubicTo(w * 0.88f, h * 0.32f, w * 0.95f, h * 0.62f, w, h * 0.38f)
+        }
+        drawPath(path = purplePath, color = neonPurple, style = Stroke(width = 2.dp.toPx()))
+        drawPath(path = cyanPath, color = neonCyan, style = Stroke(width = 2.6.dp.toPx()))
+    }
+}
