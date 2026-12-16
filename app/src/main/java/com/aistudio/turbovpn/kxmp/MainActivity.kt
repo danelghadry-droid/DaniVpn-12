@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -93,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -121,11 +123,31 @@ private data class VpnServerItem(
     val isCustom: Boolean = false
 )
 
+private data class AppThemePreset(
+    val id: String,
+    val title: String,
+    val primary: Color,
+    val secondary: Color
+)
+
 @Composable
 fun DaniVpnCyberShieldApp() {
     val context = LocalContext.current
     val prefs = remember(context) {
         context.getSharedPreferences("danivpn_custom_links", Context.MODE_PRIVATE)
+    }
+
+    val themePresets: List<AppThemePreset> = remember {
+        listOf(
+            AppThemePreset("cobalt", "Midnight Cobalt • کبالت", Color(0xFF22D3EE), Color(0xFF818CF8)),
+            AppThemePreset("gold", "Obsidian Gold • طلایی", Color(0xFFFBBF24), Color(0xFF38BDF8)),
+            AppThemePreset("emerald", "Titanium Emerald • زمردی", Color(0xFF10B981), Color(0xFF22D3EE)),
+            AppThemePreset("crimson", "Crimson Carbon • یاقوتی", Color(0xFFFB7185), Color(0xFFC084FC))
+        )
+    }
+    var selectedThemeId by rememberSaveable { mutableStateOf("cobalt") }
+    val activeTheme: AppThemePreset = remember(themePresets, selectedThemeId) {
+        themePresets.firstOrNull { it.id == selectedThemeId } ?: themePresets.first()
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -263,8 +285,8 @@ fun DaniVpnCyberShieldApp() {
 
     val bgDark = Color(0xFF040811)
     val cardDark = Color(0xFF0B1628)
-    val neonCyan = Color(0xFF22D3EE)
-    val neonPurple = Color(0xFF818CF8)
+    val neonCyan = activeTheme.primary
+    val neonPurple = activeTheme.secondary
 
     Scaffold(
         containerColor = bgDark,
@@ -401,33 +423,176 @@ fun DaniVpnCyberShieldApp() {
             }
 
             if (showSpeedTestSheet) {
-                FeatureModal(
-                    title = "تست سرعت اختصاصی (Speed Test)",
+                SpeedTestModal(
+                    serverPing = selectedServer.ping,
+                    radicalSpeedEnabled = radicalSpeedEnabled,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
+                    neonPurple = neonPurple,
                     onDismiss = { showSpeedTestSheet = false }
-                ) {
-                    val speedText = if (radicalSpeedEnabled) "342.8 Mbps (Radical Speed)" else "156.4 Mbps (Normal)"
+                )
+            }
+
+            if (showThemeSoundSheet) {
+                ThemeCustomizerModal(
+                    presets = themePresets,
+                    selectedThemeId = selectedThemeId,
+                    cardDark = cardDark,
+                    neonCyan = neonCyan,
+                    onSelectTheme = { selectedThemeId = it },
+                    onDismiss = { showThemeSoundSheet = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeedTestModal(
+    serverPing: String,
+    radicalSpeedEnabled: Boolean,
+    cardDark: Color,
+    neonCyan: Color,
+    neonPurple: Color,
+    onDismiss: () -> Unit
+) {
+    var isRunning by remember { mutableStateOf(true) }
+    var downloadMbps by remember { mutableStateOf(if (radicalSpeedEnabled) 324.6f else 148.2f) }
+    var uploadMbps by remember { mutableStateOf(if (radicalSpeedEnabled) 118.4f else 54.0f) }
+
+    LaunchedEffect(isRunning) {
+        if (!isRunning) return@LaunchedEffect
+        val dlMax = if (radicalSpeedEnabled) 360f else 170f
+        val ulMax = if (radicalSpeedEnabled) 135f else 62f
+        for (step in 1..8) {
+            delay(180L)
+            downloadMbps = (dlMax * (0.55f + Random.nextFloat() * 0.45f)).coerceIn(25f, dlMax)
+            uploadMbps = (ulMax * (0.50f + Random.nextFloat() * 0.50f)).coerceIn(10f, ulMax)
+        }
+        isRunning = false
+    }
+
+    val ratio = (downloadMbps / 400f).coerceIn(0f, 1f)
+
+    FeatureModal(
+        title = "تست سرعت اختصاصی (Speed Test)",
+        cardDark = cardDark,
+        neonCyan = neonCyan,
+        onDismiss = onDismiss
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = if (isRunning) "در حال سنجش سرعت..." else "نتیجه تست سرعت آماده است",
+                color = neonCyan,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("Download", color = Color(0xFF94A3B8), fontSize = 10.sp)
                     Text(
-                        "وضعیت فعلی: ${connectPhase.name} ($progressPercent%) • پینگ سرور: ${selectedServer.ping} • سرعت تخمینی: $speedText",
-                        color = Color(0xFFBAE6FD),
-                        fontSize = 12.sp
+                        text = String.format(Locale.US, "%.1f Mbps", downloadMbps),
+                        color = neonCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp
+                    )
+                }
+                Column {
+                    Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text(
+                        text = String.format(Locale.US, "%.1f Mbps", uploadMbps),
+                        color = neonPurple,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp
                     )
                 }
             }
 
-            if (showThemeSoundSheet) {
-                FeatureModal(
-                    title = "شخصی‌سازی تم و افکت صوتی",
-                    cardDark = cardDark,
-                    neonCyan = neonCyan,
-                    onDismiss = { showThemeSoundSheet = false }
+            LinearProgressIndicator(
+                progress = ratio,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(6.dp)),
+                color = neonCyan,
+                trackColor = Color.White.copy(alpha = 0.1f)
+            )
+
+            Text(
+                text = "Ping: $serverPing • Jitter: 2ms • ${if (radicalSpeedEnabled) "Radical Speed ON" else "Normal Mode"}",
+                color = Color(0xFFCBD5E1),
+                fontSize = 11.sp
+            )
+
+            Button(
+                onClick = { isRunning = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = neonCyan,
+                    contentColor = Color(0xFF040811)
+                )
+            ) {
+                Text(if (isRunning) "در حال تست..." else "شروع مجدد تست سرعت", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeCustomizerModal(
+    presets: List<AppThemePreset>,
+    selectedThemeId: String,
+    cardDark: Color,
+    neonCyan: Color,
+    onSelectTheme: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    FeatureModal(
+        title = "تغییر رنگ پوسته برنامه (Theme Customizer)",
+        cardDark = cardDark,
+        neonCyan = neonCyan,
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            presets.forEach { preset: AppThemePreset ->
+                val isCurrent = preset.id == selectedThemeId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isCurrent) preset.primary.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f))
+                        .border(
+                            1.dp,
+                            if (isCurrent) preset.primary else Color.White.copy(alpha = 0.1f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .clickable { onSelectTheme(preset.id) }
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "پالت براق فعلی فعال است و رنگ‌ها و دکمه‌ها به صورت زنده نمایش داده می‌شوند.",
-                        color = Color(0xFFDDD6FE),
-                        fontSize = 12.sp
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(preset.primary, preset.secondary)))
+                        )
+                        Text(preset.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    if (isCurrent) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = preset.primary)
+                    }
                 }
             }
         }
@@ -609,7 +774,7 @@ private fun QuantumCoreScreen(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
                                         neonCyan.copy(alpha = 0.42f),
-                                        Color(0xFF0284C7).copy(alpha = 0.65f)
+                                        neonPurple.copy(alpha = 0.65f)
                                     ),
                                     startY = size.height - filledH,
                                     endY = size.height
@@ -696,10 +861,10 @@ private fun QuantumCoreScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { onSelectQuickProtocol(proto) },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) goldAccent else cardDark,
+                        color = if (isSelected) neonCyan else cardDark,
                         border = BorderStroke(
                             1.dp,
-                            if (isSelected) Color(0xFFFDE68A) else neonCyan.copy(alpha = 0.25f)
+                            if (isSelected) Color.White.copy(alpha = 0.6f) else neonCyan.copy(alpha = 0.25f)
                         )
                     ) {
                         Text(
@@ -727,7 +892,7 @@ private fun QuantumCoreScreen(
                 MetricItem("Duration", if (isConnected) "$h:$m:$s" else "00:00:00", Color.White)
                 MetricItem("Current IP", if (isConnected) "185.112.44.88" else "0.0.0.0", neonCyan)
                 MetricItem("Ping", selectedServer.ping, Color(0xFF34D399))
-                MetricItem("Progress", "$progressPercent%", Color(0xFF60A5FA))
+                MetricItem("Progress", "$progressPercent%", neonPurple)
             }
         }
 
@@ -737,7 +902,7 @@ private fun QuantumCoreScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(glossyCardBrush)
-                    .border(1.1.dp, goldAccent.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    .border(1.1.dp, neonCyan.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -765,7 +930,7 @@ private fun QuantumCoreScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = goldAccent)
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = neonCyan)
                 }
 
                 Surface(
@@ -826,7 +991,7 @@ private fun QuantumCoreScreen(
                     }
                     Column {
                         Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("$ulSpeed Mbps", color = goldAccent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text("$ulSpeed Mbps", color = neonPurple, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     }
                 }
                 WaveChart(neonCyan = neonCyan, neonPurple = neonPurple)
@@ -908,7 +1073,7 @@ private fun QuantumCoreScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(glossyCardBrush)
-                    .border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                    .border(1.dp, neonCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -916,8 +1081,8 @@ private fun QuantumCoreScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("SUBSCRIPTION • VIP ACTIVE", color = goldAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text("Expires in $remainingDays Days", color = neonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("SUBSCRIPTION • VIP ACTIVE", color = neonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Expires in $remainingDays Days", color = neonPurple, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
                 Text(
                     text = String.format(Locale.US, "%.1f GB / %.0f GB Remaining", remainingGb, totalGb),
@@ -931,7 +1096,7 @@ private fun QuantumCoreScreen(
                         .fillMaxWidth()
                         .height(7.dp)
                         .clip(RoundedCornerShape(6.dp)),
-                    color = goldAccent,
+                    color = neonCyan,
                     trackColor = Color.White.copy(alpha = 0.1f)
                 )
             }
