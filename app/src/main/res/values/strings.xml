@@ -10,4 +10,32 @@
     <string name="jitter_label">جیتر</string>
     <string name="download_speed_label">سرعت دانلود</string>
     <string name="upload_speed_label">سرعت آپلود</string>
+
+    <!-- قابلیت‌ها و بخش‌های جدید -->
+    <string name="connect_button">اتصال</string>
+    <string name="disconnect_button">قطع اتصال</string>
+    <string name="connected_secured">متصل و ایمن</string>
+    <string name="disconnected_status">قطع شده</string>
+    <string name="radical_speed_title">رادیکال سرعت</string>
+    <string name="radical_speed_on">رادیکال سرعت روشن است</string>
+    <string name="radical_speed_off">رادیکال سرعت خاموش است</string>
+    <string name="auto_fastest_server">انتخاب خودکار سریع‌ترین سرور</string>
+    <string name="update_subscription">به‌روزرسانی اشتراک</string>
+    <string name="paste_config">افزودن کانفیگ</string>
+    <string name="scan_qr">اسکن QR</string>
+    <string name="split_tunneling">تقسیم تونل</string>
+    <string name="kill_switch">کیل‌سوئیچ</string>
+    <string name="anti_dpi_fragment">ضد فیلترینگ / قطعه‌سازی</string>
+    <string name="custom_dns">دی‌ان‌اس سفارشی</string>
+    <string name="ipv6_tunneling">تونل‌سازی IPv6</string>
+    <string name="routing_rule_based">قانون‌محور</string>
+    <string name="routing_global">عبور کل ترافیک</string>
+    <string name="routing_bypass_lan">عبور مستقیم داخلی</string>
+    <string name="routing_ad_block">مسدودسازی تبلیغات</string>
+    <string name="subscription_status">وضعیت اشتراک</string>
+    <string name="nav_connect">اتصال</string>
+    <string name="nav_profiles">پروفایل‌ها</string>
+    <string name="nav_rules">قوانین</string>
+    <string name="nav_speedtest">تست سرعت</string>
+    <string name="nav_settings">تنظیمات</string>
 </resources>
