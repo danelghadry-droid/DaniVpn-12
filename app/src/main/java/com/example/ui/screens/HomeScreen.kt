@@ -1,15 +1,6 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,10 +10,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,41 +29,50 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -82,90 +82,13 @@ import com.example.model.AppThemePreset
 import com.example.model.ConnectionStatus
 import com.example.model.ServerFilterTab
 import com.example.model.TrafficGraphFilter
-import com.example.ui.components.MetallicConnectOrb
 import com.example.ui.components.QuickCustomizationSheet
 import com.example.ui.components.ServerSelectionSheet
-import com.example.ui.components.SpeedStabilitySparkline
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.metallicPaletteFor
 import com.example.viewmodel.DaniVpnUiState
+import kotlinx.coroutines.delay
 import java.util.Locale
-
-private enum class HomeUiLang(val label: String) {
-    FA("فارسی"),
-    EN("English"),
-    AR("العربية"),
-    KU("کوردی")
-}
-
-private data class HomeLocalizedTexts(
-    val tagline: String,
-    val ready: String,
-    val connecting: String,
-    val connected: String,
-    val tapToConnect: String,
-    val connectingHint: String,
-    val connectedPrefix: String,
-    val timerLabel: String,
-    val activeServerLabel: String,
-    val changeServerHint: String,
-    val igSubtitle: String
-)
-
-private fun textsForLang(lang: HomeUiLang): HomeLocalizedTexts = when (lang) {
-    HomeUiLang.FA -> HomeLocalizedTexts(
-        tagline = "اتصال سریع و ایمن",
-        ready = "آماده اتصال",
-        connecting = "در حال اتصال...",
-        connected = "متصل شد",
-        tapToConnect = "برای اتصال روی دکمه وسط بزنید",
-        connectingHint = "در حال برقراری تونل امن...",
-        connectedPrefix = "متصل به",
-        timerLabel = "زمان اتصال",
-        activeServerLabel = "سرور فعال",
-        changeServerHint = "تغییر سرور",
-        igSubtitle = "صفحه رسمی اینستاگرام • موشن‌گرافیک زنده"
-    )
-    HomeUiLang.EN -> HomeLocalizedTexts(
-        tagline = "Fast & Secure Link",
-        ready = "Ready to connect",
-        connecting = "Connecting...",
-        connected = "Connected",
-        tapToConnect = "Tap the center button to connect",
-        connectingHint = "Establishing secure tunnel...",
-        connectedPrefix = "Connected to",
-        timerLabel = "Connection time",
-        activeServerLabel = "Active server",
-        changeServerHint = "Change server",
-        igSubtitle = "Official Instagram • Live motion badge"
-    )
-    HomeUiLang.AR -> HomeLocalizedTexts(
-        tagline = "اتصال سريع وآمن",
-        ready = "جاهز للاتصال",
-        connecting = "جاري الاتصال...",
-        connected = "متصل",
-        tapToConnect = "اضغط على الزر الأوسط للاتصال",
-        connectingHint = "جاري إنشاء نفق آمن...",
-        connectedPrefix = "متصل بـ",
-        timerLabel = "مدة الاتصال",
-        activeServerLabel = "الخادم النشط",
-        changeServerHint = "تغيير الخادم",
-        igSubtitle = "حساب إنستغرام الرسمي • حركة مباشرة"
-    )
-    HomeUiLang.KU -> HomeLocalizedTexts(
-        tagline = "پەیوەندی خێرا و پارێزراو",
-        ready = "ئامادەیە بۆ پەیوەندی",
-        connecting = "لە حاڵی پەیوەندیکردن...",
-        connected = "پەیوەست بوو",
-        tapToConnect = "بۆ پەیوەندی دوگمەی ناوەڕاست دابگرە",
-        connectingHint = "دروستکردنی هێڵی پارێزراو...",
-        connectedPrefix = "پەیوەست بە",
-        timerLabel = "کاتی پەیوەندی",
-        activeServerLabel = "سێرڤەری چالاک",
-        changeServerHint = "گۆڕینی سێرڤەر",
-        igSubtitle = "پەیجی فەرمی ئینستاگرام • جوڵەی زیندوو"
-    )
-}
 
 @Composable
 fun HomeScreen(
@@ -197,37 +120,50 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
-    val context = LocalContext.current
-    val palette = metallicPaletteFor(uiState.selectedThemePreset)
+    val palette = remember(uiState.selectedThemePreset) {
+        metallicPaletteFor(uiState.selectedThemePreset)
+    }
     val isLight = uiState.selectedThemePreset == AppThemePreset.CLEAN_WHITE
 
-    var selectedLang by remember { mutableStateOf(HomeUiLang.FA) }
-    val texts = remember(selectedLang) { textsForLang(selectedLang) }
+    var announcementDismissedLocal by rememberSaveable { mutableStateOf(false) }
+    val showAnnouncement = !uiState.isAnnouncementDismissed && !announcementDismissedLocal
+
+    // تایمر زنده در زمان اتصال (اگر uiState.connectedSeconds در حال افزایش باشد از همان استفاده می‌کند وگرنه خودش می‌شمارد)
+    var localElapsedSeconds by rememberSaveable(uiState.connectionStatus) {
+        mutableIntStateOf(uiState.connectedSeconds)
+    }
+    LaunchedEffect(uiState.connectionStatus, uiState.connectedSeconds) {
+        if (uiState.connectedSeconds > localElapsedSeconds) {
+            localElapsedSeconds = uiState.connectedSeconds
+        }
+        if (uiState.connectionStatus == ConnectionStatus.CONNECTED) {
+            while (true) {
+                delay(1000L)
+                localElapsedSeconds = maxOf(localElapsedSeconds + 1, uiState.connectedSeconds)
+            }
+        } else if (uiState.connectionStatus == ConnectionStatus.DISCONNECTED) {
+            localElapsedSeconds = 0
+        }
+    }
+
+    val displaySeconds = maxOf(uiState.connectedSeconds, localElapsedSeconds)
+    val hours = displaySeconds / 3600
+    val minutes = (displaySeconds % 3600) / 60
+    val seconds = displaySeconds % 60
+    val formattedTimer = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
 
     val bgTop = palette.backgroundTop
     val bgMid = palette.backgroundMid
     val bgBottom = palette.backgroundBottom
     val cardBg = palette.surfaceCard.copy(alpha = 0.96f)
-    val borderCol = palette.borderHighlight.copy(alpha = if (isLight) 0.6f else 0.5f)
+    val borderCol = palette.borderHighlight.copy(alpha = if (isLight) 0.65f else 0.5f)
     val titleColor = if (isLight) Color(0xFF0F172A) else Color(0xFFF8FAFC)
     val subTextColor = if (isLight) Color(0xFF334155) else palette.secondaryAccent
     val accentCol = palette.primaryAccent
 
-    val hours = uiState.connectedSeconds / 3600
-    val minutes = (uiState.connectedSeconds % 3600) / 60
-    val seconds = uiState.connectedSeconds % 60
-    val formattedTimer = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
-
-    val statusTitle = when (uiState.connectionStatus) {
-        ConnectionStatus.DISCONNECTED -> texts.ready
-        ConnectionStatus.CONNECTING -> texts.connecting
-        ConnectionStatus.CONNECTED -> texts.connected
-    }
-    val statusSubtitle = when (uiState.connectionStatus) {
-        ConnectionStatus.DISCONNECTED -> texts.tapToConnect
-        ConnectionStatus.CONNECTING -> texts.connectingHint
-        ConnectionStatus.CONNECTED -> "${texts.connectedPrefix} ${uiState.selectedServer.countryNameFa}"
-    }
+    val selectedServer = uiState.selectedServer
+    val serverTitle = "${selectedServer.countryNameFa} (${selectedServer.countryNameEn})"
+    val serverSubInfo = "${selectedServer.id.uppercase(Locale.US)} • VLESS • Reality"
 
     Box(
         modifier = modifier
@@ -245,11 +181,11 @@ fun HomeScreen(
                 .widthIn(max = 600.dp)
                 .align(Alignment.TopCenter)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // هدر اصلی
+            // ۱. هدر اصلی
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -269,11 +205,13 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = stringResource(R.string.app_name),
-                            tint = accentCol,
+                            tint = palette.downloadAccent,
                             modifier = Modifier.size(24.dp)
                         )
                     }
+
                     Spacer(modifier = Modifier.width(10.dp))
+
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -285,24 +223,48 @@ fun HomeScreen(
                                 ),
                                 color = titleColor
                             )
-                            if (uiState.killSwitchEnabled) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = null,
-                                    tint = palette.downloadAccent,
-                                    modifier = Modifier.size(15.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = accentCol.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, accentCol.copy(alpha = 0.4f))
+                            ) {
+                                Text(
+                                    text = uiState.selectedThemePreset.name.substringBefore("_"),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp
+                                    ),
+                                    color = accentCol,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        Text(
-                            text = texts.tagline,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = subTextColor,
-                            fontSize = 12.sp
-                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = subTextColor,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (uiState.killSwitchEnabled) {
+                                    "Kill Switch فعال"
+                                } else {
+                                    "Kill Switch غیرفعال"
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                ),
+                                color = subTextColor
+                            )
+                        }
                     }
                 }
 
@@ -310,7 +272,7 @@ fun HomeScreen(
                     IconButton(
                         onClick = onOpenSpeedTestDashboard,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(cardBg)
                             .border(1.dp, borderCol, RoundedCornerShape(12.dp))
@@ -320,14 +282,14 @@ fun HomeScreen(
                             imageVector = Icons.Default.Speed,
                             contentDescription = stringResource(R.string.speed_test_button_desc),
                             tint = titleColor,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
                     IconButton(
                         onClick = onShareClick,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(cardBg)
                             .border(1.dp, borderCol, RoundedCornerShape(12.dp))
@@ -337,14 +299,14 @@ fun HomeScreen(
                             imageVector = Icons.Default.Share,
                             contentDescription = stringResource(R.string.share_button_desc),
                             tint = titleColor,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
                     IconButton(
                         onClick = onOpenSettings,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(cardBg)
                             .border(1.dp, borderCol, RoundedCornerShape(12.dp))
@@ -354,283 +316,627 @@ fun HomeScreen(
                             imageVector = Icons.Default.Settings,
                             contentDescription = stringResource(R.string.settings_button_desc),
                             tint = titleColor,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            // ۲. باکس اطلاعیه قابل بستن
+            AnimatedVisibility(
+                visible = showAnnouncement,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, borderCol)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(accentCol.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Campaign,
+                                contentDescription = null,
+                                tint = titleColor,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
 
-            // انتخابگر چندزبانه سریع
-            Row(
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "اطلاعیه",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                ),
+                                color = subTextColor
+                            )
+                            Text(
+                                text = "سرورهای رایگان با (Free Subscription) آماده است؛ پشتیبانی از VLESS، VMess، Trojan و SS.",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                ),
+                                color = titleColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                announcementDismissedLocal = true
+                                onDismissAnnouncement()
+                            },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "بستن اطلاعیه",
+                                tint = subTextColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ۳. کارت سرور انتخابی + دکمه‌های تست اتصال و انتخاب سریع
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = cardBg,
+                border = BorderStroke(1.1.dp, borderCol)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenServerList),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(accentCol.copy(alpha = 0.16f))
+                                    .border(1.dp, borderCol, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = selectedServer.countryCode.uppercase(Locale.US),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp
+                                    ),
+                                    color = titleColor
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "سرور انتخابی",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 11.sp
+                                        ),
+                                        color = subTextColor
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = accentCol.copy(alpha = 0.15f),
+                                        border = BorderStroke(1.dp, accentCol.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = if (selectedServer.isFree) "Free / رایگان" else "VIP",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.sp
+                                            ),
+                                            color = accentCol,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = serverTitle,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 15.sp
+                                    ),
+                                    color = titleColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Text(
+                                    text = serverSubInfo,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = subTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Column(horizontalAlignment = Alignment.End) {
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.downloadAccent.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, palette.downloadAccent.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.downloadAccent)
+                                    )
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(
+                                            text = "${selectedServer.pingMs} ms",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = palette.downloadAccent
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "لیست سرورها",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = subTextColor
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ChevronLeft,
+                                    contentDescription = null,
+                                    tint = subTextColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = uiState.serverSyncStatusMessage.ifBlank {
+                                    "لیست از حافظه محلی نمایش داده می‌شود"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 11.sp
+                                ),
+                                color = subTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "آخرین بروزرسانی: ${uiState.lastUpdatedLabel.ifBlank { "امروز" }}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp
+                                ),
+                                color = subTextColor.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { onTestServerPing(selectedServer.id) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, borderCol),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NetworkCheck,
+                                contentDescription = null,
+                                tint = palette.downloadAccent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "تست اتصال",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                ),
+                                color = titleColor
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onQuickSelectBestServer,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, borderCol),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = accentCol,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "انتخاب سریع",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                ),
+                                color = titleColor
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ۴. دکمه اتصال مرکزی + کپسول وضعیت + تایمر
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Default.Language,
-                    contentDescription = null,
-                    tint = accentCol,
-                    modifier = Modifier.size(18.dp)
-                )
-                HomeUiLang.entries.forEach { lang ->
-                    val active = lang == selectedLang
-                    Surface(
+                val ringColor = when (uiState.connectionStatus) {
+                    ConnectionStatus.DISCONNECTED -> accentCol
+                    ConnectionStatus.CONNECTING -> accentCol
+                    ConnectionStatus.CONNECTED -> palette.downloadAccent
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(196.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    ringColor.copy(alpha = 0.22f),
+                                    cardBg.copy(alpha = 0.92f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                        .border(2.dp, ringColor.copy(alpha = 0.7f), CircleShape)
+                        .clickable(onClick = onToggleConnect)
+                        .testTag("connect_main_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { selectedLang = lang },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (active) accentCol else cardBg,
-                        border = BorderStroke(
-                            1.dp,
-                            if (active) accentCol else borderCol
-                        )
+                            .size(154.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        cardBg,
+                                        ringColor.copy(alpha = 0.16f)
+                                    )
+                                )
+                            )
+                            .border(1.5.dp, borderCol, CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = lang.label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp
-                            ),
-                            color = if (active) Color.White else titleColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // موشن‌گرافیک متحرک اینستاگرام (@x3zirk) بالای رادار اتصال
-            InstagramMotionBanner(
-                handle = "@x3zirk",
-                subtitle = texts.igSubtitle,
-                cardBg = cardBg,
-                borderCol = borderCol,
-                titleColor = titleColor,
-                subTextColor = subTextColor,
-                onClick = {
-                    try {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://www.instagram.com/x3zirk/")
-                        ).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PowerSettingsNew,
+                                contentDescription = "اتصال",
+                                tint = ringColor,
+                                modifier = Modifier.size(38.dp)
+                            )
+                            Text(
+                                text = when (uiState.connectionStatus) {
+                                    ConnectionStatus.DISCONNECTED -> "CONNECT"
+                                    ConnectionStatus.CONNECTING -> "CONNECTING"
+                                    ConnectionStatus.CONNECTED -> "CONNECTED"
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = titleColor
+                            )
                         }
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
                     }
                 }
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // رادار اتصال مرکزی + وضعیت
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                MetallicConnectOrb(
-                    connectionStatus = uiState.connectionStatus,
-                    connectedSeconds = uiState.connectedSeconds,
-                    onToggleConnect = onToggleConnect
-                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text(
-                    text = statusTitle,
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 23.sp
-                    ),
-                    color = accentCol
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = cardBg,
+                    border = BorderStroke(1.dp, borderCol)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (uiState.connectionStatus == ConnectionStatus.CONNECTED) {
+                                        palette.downloadAccent
+                                    } else {
+                                        subTextColor
+                                    }
+                                )
+                        )
+                        Text(
+                            text = when (uiState.connectionStatus) {
+                                ConnectionStatus.DISCONNECTED -> "Disconnected • اتصال برقرار نیست"
+                                ConnectionStatus.CONNECTING -> "Connecting • در حال اتصال..."
+                                ConnectionStatus.CONNECTED -> "Connected • اتصال برقرار است"
+                            },
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            ),
+                            color = titleColor
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = formattedTimer,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 28.sp
+                        ),
+                        color = titleColor
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = statusSubtitle,
+                    text = "برای اتصال امن به سرور انتخابی روی دکمه لمس کنید",
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 12.sp
                     ),
-                    color = subTextColor
+                    color = subTextColor,
+                    textAlign = TextAlign.Center
                 )
 
-                AnimatedVisibility(
-                    visible = uiState.connectionStatus == ConnectionStatus.CONNECTED,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = cardBg.copy(alpha = 0.8f),
+                    border = BorderStroke(1.dp, borderCol.copy(alpha = 0.6f))
                 ) {
-                    Row(
-                        modifier = Modifier.padding(top = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(
-                                text = "↓ ${uiState.liveDownloadKbPerSec} KB/s",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = palette.downloadAccent
-                            )
-                            Text(
-                                text = "↑ ${uiState.liveUploadKbPerSec} KB/s",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = palette.uploadAccent
-                            )
-                        }
-                    }
+                    Text(
+                        text = uiState.serverPingTestResult?.ifBlank { null }
+                            ?: "سرور انتخاب‌شده: ${selectedServer.id.uppercase(Locale.US)} (${selectedServer.countryNameFa}) • پینگ تقریبی: ${selectedServer.pingMs} ms",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
+                        ),
+                        color = subTextColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // دو باکس پایین: زمان اتصال و سرور فعال با فونت ضخیم و واضح
-            Row(
+            // ۵. کارت نمودار ترافیک با فیلتر واقعی (هر دو / دانلود / آپلود)
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(bottom = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = cardBg,
+                border = BorderStroke(1.1.dp, borderCol)
             ) {
-                Surface(
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(162.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = cardBg,
-                    border = BorderStroke(1.2.dp, borderCol)
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(34.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(accentCol.copy(alpha = 0.16f)),
+                                    .background(accentCol.copy(alpha = 0.15f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Timer,
+                                    imageVector = Icons.Default.ShowChart,
                                     contentDescription = null,
-                                    tint = accentCol,
+                                    tint = palette.downloadAccent,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
-                            Text(
-                                text = texts.timerLabel,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp
-                                ),
-                                color = subTextColor
-                            )
+                            Column {
+                                Text(
+                                    text = "نمودار ترافیک زنده",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = titleColor
+                                )
+                                Text(
+                                    text = if (uiState.connectionStatus == ConnectionStatus.CONNECTED) {
+                                        "↓ ${uiState.liveDownloadKbPerSec} KB/s  •  ↑ ${uiState.liveUploadKbPerSec} KB/s"
+                                    } else {
+                                        "در انتظار برقراری اتصال برای ثبت ترافیک"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 11.sp
+                                    ),
+                                    color = subTextColor
+                                )
+                            }
                         }
 
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(
-                                text = formattedTimer,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp
-                                ),
-                                color = titleColor,
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val filters = listOf(
+                                TrafficGraphFilter.BOTH to "هر دو",
+                                TrafficGraphFilter.DOWNLOAD to "دانلود",
+                                TrafficGraphFilter.UPLOAD to "آپلود"
                             )
+                            filters.forEach { (filter, label) ->
+                                val selected = uiState.trafficGraphFilter == filter
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onTrafficFilterChange(filter) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.sp
+                                            )
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = accentCol.copy(alpha = 0.22f),
+                                        selectedLabelColor = titleColor,
+                                        containerColor = Color.Transparent,
+                                        labelColor = subTextColor
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = borderCol,
+                                        selectedBorderColor = accentCol
+                                    )
+                                )
+                            }
                         }
-
-                        SpeedStabilitySparkline(
-                            samples = uiState.trafficHistory.map { it.downloadKbPerSec.toFloat() },
-                            accentColor = accentCol
-                        )
                     }
-                }
 
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(162.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable(onClick = onOpenServerList),
-                    shape = RoundedCornerShape(18.dp),
-                    color = cardBg,
-                    border = BorderStroke(1.2.dp, borderCol)
-                ) {
-                    Column(
+                    val samples = remember(uiState.trafficHistory, uiState.trafficGraphFilter) {
+                        uiState.trafficHistory.map { item ->
+                            when (uiState.trafficGraphFilter) {
+                                TrafficGraphFilter.BOTH -> (item.downloadKbPerSec + item.uploadKbPerSec).toFloat()
+                                TrafficGraphFilter.DOWNLOAD -> item.downloadKbPerSec.toFloat()
+                                TrafficGraphFilter.UPLOAD -> item.uploadKbPerSec.toFloat()
+                            }
+                        }
+                    }
+
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .fillMaxWidth()
+                            .height(104.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(bgTop.copy(alpha = 0.55f))
+                            .border(1.dp, borderCol.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                            .padding(10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(accentCol.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Flag,
-                                    contentDescription = null,
-                                    tint = accentCol,
-                                    modifier = Modifier.size(18.dp)
+                        if (samples.size >= 2 && samples.any { it > 0f }) {
+                            val lineColor = when (uiState.trafficGraphFilter) {
+                                TrafficGraphFilter.UPLOAD -> palette.uploadAccent
+                                else -> palette.downloadAccent
+                            }
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val maxVal = (samples.maxOrNull() ?: 1f).coerceAtLeast(1f)
+                                val stepX = size.width / (samples.size - 1).coerceAtLeast(1)
+                                val path = Path()
+                                samples.forEachIndexed { index, value ->
+                                    val x = index * stepX
+                                    val norm = (value / maxVal).coerceIn(0f, 1f)
+                                    val y = size.height - (norm * (size.height - 12f)) - 6f
+                                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(
+                                    path = path,
+                                    color = lineColor,
+                                    style = Stroke(
+                                        width = 2.5.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.Default.ChevronLeft,
-                                contentDescription = null,
-                                tint = subTextColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        Column {
+                        } else {
                             Text(
-                                text = texts.activeServerLabel,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp
-                                ),
-                                color = subTextColor
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = uiState.selectedServer.countryNameFa,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.sp
-                                ),
-                                color = titleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${uiState.selectedServer.pingMs} ms • ${texts.changeServerHint}",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.Bold,
+                                text = "هنوز داده‌ای برای نمایش در نمودار ثبت نشده است",
+                                style = MaterialTheme.typography.bodySmall.copy(
                                     fontSize = 11.sp
                                 ),
-                                color = accentCol,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = subTextColor,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -675,149 +981,6 @@ fun HomeScreen(
                 onTestSound = onTestSoundEffect,
                 onDismiss = onCloseThemeCustomizer
             )
-        }
-    }
-}
-
-@Composable
-private fun InstagramMotionBanner(
-    handle: String,
-    subtitle: String,
-    cardBg: Color,
-    borderCol: Color,
-    titleColor: Color,
-    subTextColor: Color,
-    onClick: () -> Unit
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "ig_motion_transition")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ig_pulse_scale"
-    )
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ig_glow_alpha"
-    )
-
-    val igGradient = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFFF58529),
-            Color(0xFFDD2A7B),
-            Color(0xFF8134AF),
-            Color(0xFF515BD4)
-        )
-    )
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .testTag("instagram_motion_banner_x3zirk"),
-        shape = RoundedCornerShape(18.dp),
-        color = cardBg,
-        border = BorderStroke(
-            width = 1.6.dp,
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    Color(0xFFF58529).copy(alpha = glowAlpha),
-                    Color(0xFFDD2A7B).copy(alpha = glowAlpha),
-                    borderCol
-                )
-            )
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .scale(pulseScale)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(igGradient),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.size(22.dp)) {
-                        val sw = 2.dp.toPx()
-                        drawRoundRect(
-                            color = Color.White,
-                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                            style = Stroke(width = sw)
-                        )
-                        drawCircle(
-                            color = Color.White,
-                            radius = size.minDimension * 0.24f,
-                            center = Offset(size.width / 2f, size.height / 2f),
-                            style = Stroke(width = sw)
-                        )
-                        drawCircle(
-                            color = Color.White,
-                            radius = 1.6.dp.toPx(),
-                            center = Offset(size.width * 0.76f, size.height * 0.24f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(
-                            text = handle,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp
-                            ),
-                            color = titleColor
-                        )
-                    }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
-                        ),
-                        color = subTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFDD2A7B).copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.OpenInNew,
-                    contentDescription = null,
-                    tint = Color(0xFFDD2A7B),
-                    modifier = Modifier.size(17.dp)
-                )
-            }
         }
     }
 }
