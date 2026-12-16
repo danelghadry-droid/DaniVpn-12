@@ -57,7 +57,7 @@ private enum class LinkConnectPhase {
     CONNECTED
 }
 
-data class ServerNode(
+private data class AppServerNode(
     val id: String,
     val name: String,
     val flag: String,
@@ -65,7 +65,6 @@ data class ServerNode(
     val load: String,
     val tag: String,
     val sparkColor: Color,
-    val rawConfig: String = "",
     val isCustom: Boolean = false
 )
 
@@ -86,7 +85,6 @@ fun DaniVpnCyberShieldApp() {
     var showThemeSoundSheet by remember { mutableStateOf(false) }
     var showAddConfigDialog by remember { mutableStateOf(false) }
 
-    // بارگذاری کانفیگ‌های دستی ذخیره‌شده از حافظه گوشی
     var customConfigs by remember {
         mutableStateOf(
             prefs.getStringSet("saved_configs", emptySet())
@@ -98,12 +96,12 @@ fun DaniVpnCyberShieldApp() {
 
     val defaultServers = remember {
         listOf(
-            ServerNode("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
-            ServerNode("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
-            ServerNode("nl-02", "Amsterdam, NL - Core Node", "🇳🇱", "22ms", "25% load", "P2P Optimized", Color(0xFF38BDF8)),
-            ServerNode("jp-04", "Tokyo, JP - Cyber Hub", "🇯🇵", "78ms", "31% load", "Low-Jitter Gaming", Color(0xFFF59E0B)),
-            ServerNode("us-01", "New York, US - Star Node", "🇺🇸", "65ms", "28% load", "4K Streaming", Color(0xFFF59E0B)),
-            ServerNode("sg-03", "Singapore - Node #03", "🇸🇬", "88ms", "22% load", "Fast Route", Color(0xFFEF4444))
+            AppServerNode("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
+            AppServerNode("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
+            AppServerNode("nl-02", "Amsterdam, NL - Core Node", "🇳🇱", "22ms", "25% load", "P2P Optimized", Color(0xFF38BDF8)),
+            AppServerNode("jp-04", "Tokyo, JP - Cyber Hub", "🇯🇵", "78ms", "31% load", "Low-Jitter Gaming", Color(0xFFF59E0B)),
+            AppServerNode("us-01", "New York, US - Star Node", "🇺🇸", "65ms", "28% load", "4K Streaming", Color(0xFFF59E0B)),
+            AppServerNode("sg-03", "Singapore - Node #03", "🇸🇬", "88ms", "22% load", "Fast Route", Color(0xFFEF4444))
         )
     }
 
@@ -111,7 +109,7 @@ fun DaniVpnCyberShieldApp() {
         val manualNodes = customConfigs.mapIndexed { index, raw ->
             val scheme = raw.substringBefore("://", "CUSTOM").uppercase(Locale.US)
             val titlePart = raw.substringAfter("#", "").trim().ifBlank { "$scheme Server #${index + 1}" }
-            ServerNode(
+            AppServerNode(
                 id = "custom_$index",
                 name = titlePart,
                 flag = "🔑",
@@ -119,7 +117,6 @@ fun DaniVpnCyberShieldApp() {
                 load = "Custom",
                 tag = scheme,
                 sparkColor = Color(0xFF22D3EE),
-                rawConfig = raw,
                 isCustom = true
             )
         }
@@ -131,7 +128,6 @@ fun DaniVpnCyberShieldApp() {
         allServers.firstOrNull { it.id == selectedServerId } ?: defaultServers.first()
     }
 
-    // چرخه تحلیل سرور -> اتصال (۰ تا ۱۰۰) -> متصل
     LaunchedEffect(connectPhase) {
         when (connectPhase) {
             LinkConnectPhase.DISCONNECTED -> {
@@ -288,9 +284,7 @@ fun DaniVpnCyberShieldApp() {
                         val updated = customConfigs.filterNot { it == target }
                         customConfigs = updated
                         prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
-                        if (selectedServer.rawConfig == target) {
-                            selectedServerId = defaultServers.first().id
-                        }
+                        selectedServerId = defaultServers.first().id
                     },
                     onDismiss = { showAddConfigDialog = false }
                 )
@@ -335,7 +329,7 @@ private fun QuantumCoreScreen(
     progressPercent: Int,
     onToggleConnect: () -> Unit,
     seconds: Int,
-    selectedServer: ServerNode,
+    selectedServer: AppServerNode,
     cardDark: Color,
     neonCyan: Color,
     neonPurple: Color,
@@ -427,7 +421,6 @@ private fun QuantumCoreScreen(
             }
         }
 
-        // کپسول وضعیت + درصد ۰ تا ۱۰۰ + دکمه بیضی براق اتصال
         item {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -459,7 +452,6 @@ private fun QuantumCoreScreen(
                     }
                 }
 
-                // دکمه بیضی/کپسولی براق با پر شدن ۰ تا ۱۰۰ و تایمر وسط
                 Box(
                     modifier = Modifier
                         .width(142.dp)
@@ -492,7 +484,6 @@ private fun QuantumCoreScreen(
                                 size = Size(size.width, filledH)
                             )
                         }
-                        // درخشش شیشه‌ای نیمه بالایی
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
@@ -751,12 +742,12 @@ private fun AddCustomConfigDialog(
 
 @Composable
 private fun GlobalNetworkScreen(
-    servers: List<ServerNode>,
+    servers: List<AppServerNode>,
     selectedServerId: String,
     cardDark: Color,
     neonCyan: Color,
     onOpenAddConfig: () -> Unit,
-    onSelectServer: (ServerNode) -> Unit
+    onSelectServer: (AppServerNode) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
