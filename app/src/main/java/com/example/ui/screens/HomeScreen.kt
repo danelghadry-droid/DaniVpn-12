@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -92,6 +91,7 @@ import com.example.model.AppThemePreset
 import com.example.model.ConnectionStatus
 import com.example.model.ServerFilterTab
 import com.example.model.TrafficGraphFilter
+import com.example.ui.components.MetallicConnectOrb
 import com.example.ui.components.QuickCustomizationSheet
 import com.example.ui.components.ServerSelectionSheet
 import com.example.ui.components.SpeedStabilitySparkline
@@ -267,7 +267,6 @@ fun HomeScreen(
     val subTextColor = if (isLight) Color(0xFF334155) else palette.secondaryAccent
     val accentCol = palette.primaryAccent
 
-    // پیشرفت ۰ تا ۱۰۰ برای تحلیل سرور و اتصال
     var progressPercent by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(uiState.connectionStatus) {
@@ -382,7 +381,7 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = painterResource(id = R.mipmap.ic_launcher),
+                            painter = painterResource(id = R.drawable.ic_danivpn_logo),
                             contentDescription = stringResource(R.string.app_name),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -881,7 +880,6 @@ private fun GlossyOvalConnectButton(
                 .testTag("oval_connect_button"),
             contentAlignment = Alignment.Center
         ) {
-            // لایه پرشونده براق از پایین به بالا بر اساس درصد ۰ تا ۱۰۰
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val h = size.height * fillFraction
                 if (h > 0f) {
@@ -898,7 +896,6 @@ private fun GlossyOvalConnectButton(
                         size = Size(size.width, h)
                     )
                 }
-                // انعکاس براق شیشه‌ای در نیمه بالایی
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
@@ -912,7 +909,6 @@ private fun GlossyOvalConnectButton(
                 )
             }
 
-            // دکمه مرکزی پاور
             Box(
                 modifier = Modifier
                     .size(76.dp)
