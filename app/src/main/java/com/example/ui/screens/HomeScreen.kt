@@ -63,9 +63,9 @@ import com.example.ui.components.MetallicConnectOrb
 import com.example.ui.components.QuickCustomizationSheet
 import com.example.ui.components.ServerSelectionSheet
 import com.example.ui.components.SpeedStabilitySparkline
-import com.example.ui.theme.EmeraldSteel
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.PlatinumHighlight
+import com.example.ui.theme.LocalMetallicPalette
+import com.example.ui.theme.metallicPaletteFor
 import com.example.viewmodel.DaniVpnUiState
 import java.util.Locale
 
@@ -99,16 +99,16 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
-    val isLight = uiState.selectedThemePreset.name.contains("WHITE", ignoreCase = true) ||
-        uiState.selectedThemePreset.name.contains("LIGHT", ignoreCase = true)
+    val palette = metallicPaletteFor(uiState.selectedThemePreset)
+    val isLight = uiState.selectedThemePreset == AppThemePreset.CLEAN_WHITE
 
-    val bgTop = if (isLight) Color(0xFFF8FAFC) else Color(0xFF10132B)
-    val bgBottom = if (isLight) Color(0xFFE2E8F0) else Color(0xFF070814)
-    val cardBg = if (isLight) Color(0xFFFFFFFF).copy(alpha = 0.96f) else Color(0xFF171B38).copy(alpha = 0.92f)
-    val borderCol = if (isLight) Color(0xFFCBD5E1) else Color(0xFF6366F1).copy(alpha = 0.45f)
-    val titleColor = if (isLight) Color(0xFF0F172A) else PlatinumHighlight
-    val subTextColor = if (isLight) Color(0xFF475569) else Color(0xFFA5B4FC)
-    val accentCol = if (isLight) Color(0xFF2563EB) else Color(0xFF818CF8)
+    val bgTop = palette.backgroundTop
+    val bgBottom = palette.backgroundBottom
+    val cardBg = palette.surfaceCard.copy(alpha = 0.94f)
+    val borderCol = palette.borderHighlight.copy(alpha = if (isLight) 0.55f else 0.45f)
+    val titleColor = if (isLight) Color(0xFF0F172A) else Color(0xFFF8FAFC)
+    val subTextColor = if (isLight) Color(0xFF475569) else palette.secondaryAccent
+    val accentCol = palette.primaryAccent
 
     val hours = uiState.connectedSeconds / 3600
     val minutes = (uiState.connectedSeconds % 3600) / 60
@@ -131,7 +131,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(bgTop, bgBottom)
+                    colors = listOf(bgTop, palette.backgroundMid, bgBottom)
                 )
             )
     ) {
@@ -185,7 +185,7 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = null,
-                                    tint = EmeraldSteel,
+                                    tint = palette.downloadAccent,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -297,12 +297,12 @@ fun HomeScreen(
                             Text(
                                 text = "↓ ${uiState.liveDownloadKbPerSec} KB/s",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = EmeraldSteel
+                                color = palette.downloadAccent
                             )
                             Text(
                                 text = "↑ ${uiState.liveUploadKbPerSec} KB/s",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = accentCol
+                                color = palette.uploadAccent
                             )
                         }
                     }
