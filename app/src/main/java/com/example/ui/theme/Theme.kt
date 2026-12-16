@@ -2,6 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -29,6 +30,42 @@ data class MetallicPalette(
 )
 
 fun metallicPaletteFor(preset: AppThemePreset): MetallicPalette = when (preset) {
+    AppThemePreset.INDIGO_VIOLET -> MetallicPalette(
+        preset = preset,
+        backgroundTop = Color(0xFF10132B),
+        backgroundMid = Color(0xFF0C0E21),
+        backgroundBottom = Color(0xFF070814),
+        surfaceGunmetal = Color(0xFF141833),
+        surfaceCard = Color(0xFF181D3D),
+        surfaceElevated = Color(0xFF222854),
+        borderSubtle = Color(0xFF2E3669),
+        borderHighlight = Color(0xFF6366F1),
+        primaryAccent = Color(0xFF818CF8),
+        secondaryAccent = Color(0xFFA5B4FC),
+        downloadAccent = Color(0xFF34D399),
+        uploadAccent = Color(0xFFC4B5FD),
+        orbGlow = Color(0xFF818CF8),
+        swatchPreview = Color(0xFF6366F1)
+    )
+
+    AppThemePreset.CLEAN_WHITE -> MetallicPalette(
+        preset = preset,
+        backgroundTop = Color(0xFFF8FAFC),
+        backgroundMid = Color(0xFFF1F5F9),
+        backgroundBottom = Color(0xFFE2E8F0),
+        surfaceGunmetal = Color(0xFFFFFFFF),
+        surfaceCard = Color(0xFFFFFFFF),
+        surfaceElevated = Color(0xFFEFF6FF),
+        borderSubtle = Color(0xFFCBD5E1),
+        borderHighlight = Color(0xFF94A3B8),
+        primaryAccent = Color(0xFF2563EB),
+        secondaryAccent = Color(0xFF475569),
+        downloadAccent = Color(0xFF059669),
+        uploadAccent = Color(0xFF4F46E5),
+        orbGlow = Color(0xFF3B82F6),
+        swatchPreview = Color(0xFFFFFFFF)
+    )
+
     AppThemePreset.STEEL_CHROME -> MetallicPalette(
         preset = preset,
         backgroundTop = ObsidianBlack,
@@ -121,35 +158,60 @@ fun metallicPaletteFor(preset: AppThemePreset): MetallicPalette = when (preset) 
 }
 
 val LocalMetallicPalette = staticCompositionLocalOf {
-    metallicPaletteFor(AppThemePreset.STEEL_CHROME)
+    metallicPaletteFor(AppThemePreset.INDIGO_VIOLET)
 }
 
 @Composable
 fun DaniVpnTheme(
-    themePreset: AppThemePreset = AppThemePreset.STEEL_CHROME,
+    themePreset: AppThemePreset = AppThemePreset.INDIGO_VIOLET,
     content: @Composable () -> Unit
 ) {
     val palette = metallicPaletteFor(themePreset)
-    val colorScheme = darkColorScheme(
-        primary = palette.primaryAccent,
-        onPrimary = palette.backgroundTop,
-        primaryContainer = palette.surfaceElevated,
-        onPrimaryContainer = PlatinumHighlight,
-        secondary = palette.secondaryAccent,
-        onSecondary = palette.backgroundTop,
-        secondaryContainer = palette.surfaceGunmetal,
-        onSecondaryContainer = palette.primaryAccent,
-        tertiary = palette.downloadAccent,
-        onTertiary = palette.backgroundTop,
-        background = palette.backgroundTop,
-        onBackground = PlatinumHighlight,
-        surface = palette.backgroundMid,
-        onSurface = PlatinumHighlight,
-        surfaceVariant = palette.surfaceCard,
-        onSurfaceVariant = BrushedAluminum,
-        outline = palette.borderHighlight,
-        outlineVariant = palette.borderSubtle
-    )
+    val isLightPreset = themePreset == AppThemePreset.CLEAN_WHITE
+
+    val colorScheme = if (isLightPreset) {
+        lightColorScheme(
+            primary = palette.primaryAccent,
+            onPrimary = Color.White,
+            primaryContainer = palette.surfaceElevated,
+            onPrimaryContainer = Color(0xFF0F172A),
+            secondary = palette.secondaryAccent,
+            onSecondary = Color.White,
+            secondaryContainer = palette.surfaceGunmetal,
+            onSecondaryContainer = Color(0xFF0F172A),
+            tertiary = palette.downloadAccent,
+            onTertiary = Color.White,
+            background = palette.backgroundTop,
+            onBackground = Color(0xFF0F172A),
+            surface = palette.backgroundMid,
+            onSurface = Color(0xFF0F172A),
+            surfaceVariant = palette.surfaceCard,
+            onSurfaceVariant = Color(0xFF334155),
+            outline = palette.borderHighlight,
+            outlineVariant = palette.borderSubtle
+        )
+    } else {
+        darkColorScheme(
+            primary = palette.primaryAccent,
+            onPrimary = palette.backgroundTop,
+            primaryContainer = palette.surfaceElevated,
+            onPrimaryContainer = PlatinumHighlight,
+            secondary = palette.secondaryAccent,
+            onSecondary = palette.backgroundTop,
+            secondaryContainer = palette.surfaceGunmetal,
+            onSecondaryContainer = palette.primaryAccent,
+            tertiary = palette.downloadAccent,
+            onTertiary = palette.backgroundTop,
+            background = palette.backgroundTop,
+            onBackground = PlatinumHighlight,
+            surface = palette.backgroundMid,
+            onSurface = PlatinumHighlight,
+            surfaceVariant = palette.surfaceCard,
+            onSurfaceVariant = BrushedAluminum,
+            outline = palette.borderHighlight,
+            outlineVariant = palette.borderSubtle
+        )
+    }
 
     CompositionLocalProvider(LocalMetallicPalette provides palette) {
         MaterialTheme(
