@@ -53,20 +53,22 @@ jobs:
                   el = ET.SubElement(root_el, "string", name=name)
                   el.text = name.replace("_", " ")
 
-          ET.indent(tree, space="    ")
+          ET.indent(tree, space="  ")
           tree.write(strings_path, encoding="utf-8", xml_declaration=True)
 
           draw_dir = "app/src/main/res/drawable"
           os.makedirs(draw_dir, exist_ok=True)
           needed_drawables = sorted(set(re.findall(r"\bR\.drawable\.([A-Za-z0-9_]+)", all_text)))
           for dname in needed_drawables:
+              if dname == "ic_danivpn_logo":
+                  continue
               dpath = os.path.join(draw_dir, f"{dname}.xml")
               if not os.path.exists(dpath):
                   with open(dpath, "w", encoding="utf-8") as df:
                       df.write(
                           '<?xml version="1.0" encoding="utf-8"?>\n'
                           '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
-                          '    <solid android:color="#00E676" />\n'
+                          '  <solid android:color="#00E676" />\n'
                           '</shape>\n'
                       )
 
@@ -98,8 +100,8 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload APK Artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DaniVpn-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
