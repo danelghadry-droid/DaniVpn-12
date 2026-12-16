@@ -20,15 +20,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,10 +57,9 @@ data class ServerNode(
 fun DaniVpnCyberShieldApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var isConnected by remember { mutableStateOf(true) }
-    var seconds by remember { mutableIntStateOf(15138) } // 04:12:18
+    var seconds by remember { mutableIntStateOf(15138) }
     var selectedProtocol by remember { mutableStateOf("WireGuard (AI Opt)") }
 
-    // باز شدن دو قابلیت اختصاصی خودت (تست سرعت + تم و افکت صوتی)
     var showSpeedTestSheet by remember { mutableStateOf(false) }
     var showThemeSoundSheet by remember { mutableStateOf(false) }
 
@@ -66,10 +70,11 @@ fun DaniVpnCyberShieldApp() {
         }
     }
 
-    val bgDark = Color(0xFF060B14)
-    val cardDark = Color(0xFF0D1626)
+    val bgDark = Color(0xFF040811)
+    val cardDark = Color(0xFF0A1322)
     val neonCyan = Color(0xFF22D3EE)
     val neonBlue = Color(0xFF38BDF8)
+    val neonPurple = Color(0xFF818CF8)
 
     val servers = remember {
         listOf(
@@ -86,7 +91,7 @@ fun DaniVpnCyberShieldApp() {
         containerColor = bgDark,
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xFF070E1A),
+                containerColor = Color(0xFF060C18),
                 contentColor = neonCyan
             ) {
                 val navItems = listOf(
@@ -104,9 +109,9 @@ fun DaniVpnCyberShieldApp() {
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = neonCyan,
                             selectedTextColor = neonCyan,
-                            unselectedIconColor = Color.Gray,
-                            unselectedTextColor = Color.Gray,
-                            indicatorColor = neonCyan.copy(alpha = 0.14f)
+                            unselectedIconColor = Color(0xFF64748B),
+                            unselectedTextColor = Color(0xFF64748B),
+                            indicatorColor = neonCyan.copy(alpha = 0.15f)
                         )
                     )
                 }
@@ -118,7 +123,7 @@ fun DaniVpnCyberShieldApp() {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF091526), bgDark, Color(0xFF04070E))
+                        listOf(Color(0xFF0B1A33), bgDark, Color(0xFF03050A))
                     )
                 )
                 .padding(innerPadding)
@@ -130,6 +135,7 @@ fun DaniVpnCyberShieldApp() {
                     seconds = seconds,
                     cardDark = cardDark,
                     neonCyan = neonCyan,
+                    neonPurple = neonPurple,
                     onOpenServers = { selectedTab = 1 },
                     onOpenSpeedTest = { showSpeedTestSheet = true },
                     onOpenThemeSound = { showThemeSoundSheet = true }
@@ -157,7 +163,6 @@ fun DaniVpnCyberShieldApp() {
                 )
             }
 
-            // پنجره قابلیت ۱: تست سرعت اختصاصی خودت
             if (showSpeedTestSheet) {
                 FeatureModal(
                     title = "تست سرعت اختصاصی (Speed Test)",
@@ -165,16 +170,14 @@ fun DaniVpnCyberShieldApp() {
                     neonCyan = neonCyan,
                     onDismiss = { showSpeedTestSheet = false }
                 ) {
-                    // 👇 اینجا کامپوننت SpeedTest قبلی خودت را قرار بده
                     Text(
-                        "ماژول تست سرعت (Ping / Download / Upload / نمودار پایداری) این بخش را به کد تست سرعت خودت وصل کن.",
+                        "ماژول تست سرعت (Ping / Download / Upload / نمودار پایداری) — هر زمان خواستی کد تست سرعت را اینجا وصل می‌کنیم.",
                         color = Color(0xFFBAE6FD),
                         fontSize = 12.sp
                     )
                 }
             }
 
-            // پنجره قابلیت ۲: تم و افکت صوتی اختصاصی خودت
             if (showThemeSoundSheet) {
                 FeatureModal(
                     title = "شخصی‌سازی تم و افکت صوتی",
@@ -182,9 +185,8 @@ fun DaniVpnCyberShieldApp() {
                     neonCyan = neonCyan,
                     onDismiss = { showThemeSoundSheet = false }
                 ) {
-                    // 👇 اینجا کامپوننت تم‌ها و صدای اتصال قبلی خودت را قرار بده
                     Text(
-                        "ماژول تم‌های رنگی و افکت‌های صوتی این بخش را به کد تم و صدای خودت وصل کن.",
+                        "ماژول تم‌های رنگی و افکت‌های صوتی — هر زمان خواستی کد تم و صدا را اینجا وصل می‌کنیم.",
                         color = Color(0xFFDDD6FE),
                         fontSize = 12.sp
                     )
@@ -201,6 +203,7 @@ private fun QuantumCoreScreen(
     seconds: Int,
     cardDark: Color,
     neonCyan: Color,
+    neonPurple: Color,
     onOpenServers: () -> Unit,
     onOpenSpeedTest: () -> Unit,
     onOpenThemeSound: () -> Unit
@@ -208,6 +211,14 @@ private fun QuantumCoreScreen(
     val h = (seconds / 3600).toString().padStart(2, '0')
     val m = ((seconds % 3600) / 60).toString().padStart(2, '0')
     val s = (seconds % 60).toString().padStart(2, '0')
+
+    var orbitAngle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isConnected) {
+        while (true) {
+            delay(35L)
+            orbitAngle = (orbitAngle + if (isConnected) 2.2f else 0.7f) % 360f
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -222,9 +233,25 @@ private fun QuantumCoreScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text("DANIVPN CYBER SHIELD", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("ULTRA PRO • AI ROUTING", color = neonCyan, fontSize = 10.sp, letterSpacing = 1.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(neonCyan.copy(alpha = 0.25f), neonPurple.copy(alpha = 0.25f))
+                                )
+                            )
+                            .border(1.dp, neonCyan.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = neonCyan)
+                    }
+                    Column {
+                        Text("DANIVPN CYBER SHIELD", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Text("ULTRA PRO • AI ROUTING", color = neonCyan, fontSize = 10.sp, letterSpacing = 1.sp)
+                    }
                 }
                 IconButton(
                     onClick = onOpenThemeSound,
@@ -238,38 +265,145 @@ private fun QuantumCoreScreen(
             }
         }
 
+        // هسته هولوگرافیک پیشرفته وسط صفحه
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Canvas(modifier = Modifier.size(195.dp)) {
-                    drawCircle(
-                        color = neonCyan.copy(alpha = 0.25f),
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-                    drawCircle(
-                        color = neonCyan.copy(alpha = 0.14f),
-                        radius = size.minDimension * 0.36f,
-                        style = Stroke(width = 1.5.dp.toPx())
-                    )
-                }
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (isConnected) neonCyan.copy(alpha = 0.2f) else cardDark)
-                        .border(1.5.dp, if (isConnected) neonCyan else Color.Gray, CircleShape)
-                        .clickable { onToggleConnect() }
-                        .padding(horizontal = 22.dp, vertical = 12.dp),
+                        .size(236.dp)
+                        .clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
                 ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val maxR = size.minDimension / 2f
+
+                        // هاله نورانی مرکزی
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = if (isConnected) {
+                                    listOf(
+                                        neonCyan.copy(alpha = 0.34f),
+                                        Color(0xFF0284C7).copy(alpha = 0.14f),
+                                        Color.Transparent
+                                    )
+                                } else {
+                                    listOf(
+                                        Color(0xFF475569).copy(alpha = 0.22f),
+                                        Color.Transparent
+                                    )
+                                },
+                                center = center,
+                                radius = maxR
+                            ),
+                            radius = maxR,
+                            center = center
+                        )
+
+                        // حلقه بیرونی و قوس نئونی چرخان
+                        drawCircle(
+                            color = neonCyan.copy(alpha = 0.22f),
+                            radius = maxR * 0.90f,
+                            center = center,
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
+
+                        rotate(degrees = orbitAngle, pivot = center) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    listOf(Color.Transparent, neonCyan, neonPurple, neonCyan)
+                                ),
+                                startAngle = 0f,
+                                sweepAngle = 140f,
+                                useCenter = false,
+                                topLeft = Offset(center.x - maxR * 0.90f, center.y - maxR * 0.90f),
+                                size = Size(maxR * 1.80f, maxR * 1.80f),
+                                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+
+                        // مدار بیضی هولوگرافیک
+                        rotate(degrees = -28f, pivot = center) {
+                            drawOval(
+                                color = neonCyan.copy(alpha = 0.35f),
+                                topLeft = Offset(center.x - maxR * 0.86f, center.y - maxR * 0.42f),
+                                size = Size(maxR * 1.72f, maxR * 0.84f),
+                                style = Stroke(width = 1.5.dp.toPx())
+                            )
+                        }
+
+                        // نقاط گره‌ای روی مدار
+                        for (i in 0..5) {
+                            val rad = Math.toRadians((i * 60.0) + orbitAngle)
+                            val px = center.x + (maxR * 0.72f * cos(rad)).toFloat()
+                            val py = center.y + (maxR * 0.72f * sin(rad)).toFloat()
+                            drawCircle(
+                                color = if (i % 2 == 0) neonCyan else neonPurple,
+                                radius = 3.5.dp.toPx(),
+                                center = Offset(px, py)
+                            )
+                        }
+
+                        // حلقه داخلی
+                        drawCircle(
+                            color = if (isConnected) neonCyan.copy(alpha = 0.55f) else Color.Gray.copy(alpha = 0.4f),
+                            radius = maxR * 0.54f,
+                            center = center,
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+
+                    // دکمه مرکزی درخشان
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    if (isConnected) {
+                                        listOf(Color(0xFF0891B2).copy(alpha = 0.85f), Color(0xFF1D4ED8).copy(alpha = 0.85f))
+                                    } else {
+                                        listOf(Color(0xFF0F172A), Color(0xFF1E293B))
+                                    }
+                                )
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                brush = Brush.horizontalGradient(
+                                    listOf(neonCyan, neonPurple)
+                                ),
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (isConnected) "CONNECTED - ENCRYPTED" else "TAP TO CONNECT",
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Default.VerifiedUser,
+                        contentDescription = null,
+                        tint = neonCyan,
+                        modifier = Modifier.size(14.dp)
+                    )
                     Text(
-                        text = if (isConnected) "CONNECTED - ENCRYPTED" else "TAP TO CONNECT",
-                        color = if (isConnected) Color(0xFFE0F2FE) else Color.LightGray,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        "Quantum-Resistant 512-bit AES",
+                        color = neonCyan.copy(alpha = 0.9f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -281,7 +415,7 @@ private fun QuantumCoreScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(cardDark)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                    .border(1.dp, neonCyan.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -297,8 +431,12 @@ private fun QuantumCoreScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(cardDark)
-                    .border(1.dp, neonCyan.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(cardDark, Color(0xFF0F1F38))
+                        )
+                    )
+                    .border(1.dp, neonCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .clickable { onOpenServers() }
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -308,7 +446,7 @@ private fun QuantumCoreScreen(
                     Text("🇩🇪 Frankfurt - Cyber Node #07 (AI Optimal)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text("18% Load • VLESS / WireGuard v2", color = neonCyan, fontSize = 10.sp)
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = neonCyan)
             }
         }
 
@@ -318,7 +456,7 @@ private fun QuantumCoreScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(cardDark)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+                    .border(1.dp, neonPurple.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -337,15 +475,15 @@ private fun QuantumCoreScreen(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
-                        Text("Download", color = Color.Gray, fontSize = 10.sp)
+                        Text("Download", color = Color(0xFF94A3B8), fontSize = 10.sp)
                         Text("482.4 Mbps", color = neonCyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     }
                     Column {
-                        Text("Upload", color = Color.Gray, fontSize = 10.sp)
-                        Text("195.8 Mbps", color = Color(0xFFA78BFA), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("195.8 Mbps", color = neonPurple, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     }
                 }
-                WaveChart(neonCyan = neonCyan)
+                WaveChart(neonCyan = neonCyan, neonPurple = neonPurple)
             }
         }
     }
@@ -385,7 +523,7 @@ private fun GlobalNetworkScreen(
                     Text(srv.flag, fontSize = 22.sp)
                     Column {
                         Text(srv.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text("${srv.ping} • ${srv.load} • ${srv.tag}", color = Color.Gray, fontSize = 10.sp)
+                        Text("${srv.ping} • ${srv.load} • ${srv.tag}", color = Color(0xFF94A3B8), fontSize = 10.sp)
                     }
                 }
                 Text(srv.ping, color = srv.sparkColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -527,7 +665,7 @@ private fun SecurityHubScreen(
                 Icon(icon, contentDescription = title, tint = neonCyan)
                 Column {
                     Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(desc, color = Color.Gray, fontSize = 10.sp)
+                    Text(desc, color = Color(0xFF94A3B8), fontSize = 10.sp)
                 }
             }
         }
@@ -545,7 +683,7 @@ private fun FeatureModal(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.75f))
+            .background(Color.Black.copy(alpha = 0.78f))
             .clickable { onDismiss() }
             .padding(16.dp),
         contentAlignment = Alignment.Center
@@ -578,34 +716,31 @@ private fun FeatureModal(
 @Composable
 private fun MetricItem(label: String, value: String, valueColor: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = Color.Gray, fontSize = 10.sp)
+        Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp)
         Text(value, color = valueColor, fontWeight = FontWeight.Bold, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun WaveChart(neonCyan: Color) {
+private fun WaveChart(neonCyan: Color, neonPurple: Color) {
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(48.dp)
     ) {
         val w = size.width
         val h = size.height
-        val path = Path().apply {
-            moveTo(0f, h * 0.75f)
-            cubicTo(w * 0.2f, h * 0.15f, w * 0.4f, h * 0.85f, w * 0.6f, h * 0.35f)
-            cubicTo(w * 0.8f, h * 0.05f, w * 0.9f, h * 0.55f, w, h * 0.2f)
+        val cyanPath = Path().apply {
+            moveTo(0f, h * 0.78f)
+            cubicTo(w * 0.22f, h * 0.15f, w * 0.42f, h * 0.85f, w * 0.65f, h * 0.30f)
+            cubicTo(w * 0.82f, h * 0.08f, w * 0.92f, h * 0.55f, w, h * 0.18f)
         }
-        drawPath(
-            path = path,
-            color = neonCyan,
-            style = Stroke(width = 2.5.dp.toPx())
-        )
-        drawLine(
-            color = Color.White.copy(alpha = 0.08f),
-            start = Offset(0f, h),
-            end = Offset(w, h)
-        )
+        val purplePath = Path().apply {
+            moveTo(0f, h * 0.90f)
+            cubicTo(w * 0.25f, h * 0.55f, w * 0.5f, h * 0.88f, w * 0.75f, h * 0.48f)
+            cubicTo(w * 0.88f, h * 0.32f, w * 0.95f, h * 0.62f, w, h * 0.38f)
+        }
+        drawPath(path = purplePath, color = neonPurple, style = Stroke(width = 2.dp.toPx()))
+        drawPath(path = cyanPath, color = neonCyan, style = Stroke(width = 2.6.dp.toPx()))
     }
 }
