@@ -54,9 +54,11 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.WorkspacePremium
@@ -135,6 +137,7 @@ private data class VpnServerItem(
     val load: String,
     val tag: String,
     val ipAddress: String,
+    val rawCode: String,
     val sparkColor: Color,
     val isCustom: Boolean = false
 )
@@ -151,7 +154,7 @@ fun DaniVpnCyberShieldApp() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         if (clipboard != null) {
             clipboard.setPrimaryClip(ClipData.newPlainText("DaniVPN", textToCopy))
-            Toast.makeText(context, "کپی شد", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "کد در کلیپ‌بورد کپی شد", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -174,18 +177,18 @@ fun DaniVpnCyberShieldApp() {
 
     val defaultServers: List<VpnServerItem> = remember {
         listOf(
-            VpnServerItem("de-07", "Frankfurt - DE #07", "🇩🇪", "12 ms", "18% Load", "Germany Node", "185.112.44.88", Color(0xFF22D3EE)),
-            VpnServerItem("ch-06", "Zürich - CH #06", "🇨🇭", "14 ms", "28% Load", "Swiss Vault", "142.250.190.46", Color(0xFF38BDF8)),
-            VpnServerItem("nl-02", "Amsterdam - NL #02", "🇳🇱", "19 ms", "25% Load", "Netherlands Core", "194.126.18.12", Color(0xFF38BDF8)),
-            VpnServerItem("gb-03", "London - UK #03", "🇬🇧", "24 ms", "22% Load", "UK Stealth", "51.140.28.74", Color(0xFF22D3EE)),
-            VpnServerItem("fr-01", "Paris - FR #01", "🇫🇷", "26 ms", "19% Load", "France Edge", "163.172.88.14", Color(0xFF38BDF8)),
-            VpnServerItem("se-02", "Stockholm - SE #02", "🇸🇪", "29 ms", "15% Load", "Nordic Shield", "89.46.102.33", Color(0xFF22D3EE)),
-            VpnServerItem("tr-04", "Istanbul - TR #04", "🇹🇷", "34 ms", "30% Load", "Bosphorus Relay", "91.93.44.109", Color(0xFFFBBF24)),
-            VpnServerItem("ae-01", "Dubai - UAE #01", "🇦🇪", "41 ms", "21% Load", "Gulf Turbo", "185.93.22.61", Color(0xFFFBBF24)),
-            VpnServerItem("us-01", "New York - US #01", "🇺🇸", "68 ms", "28% Load", "US East Star", "104.21.55.19", Color(0xFFFBBF24)),
-            VpnServerItem("ca-02", "Toronto - CA #02", "🇨🇦", "74 ms", "20% Load", "Canada Node", "192.99.41.80", Color(0xFFFBBF24)),
-            VpnServerItem("jp-04", "Tokyo - JP #04", "🇯🇵", "82 ms", "31% Load", "Japan Cyber", "172.67.140.91", Color(0xFFFBBF24)),
-            VpnServerItem("sg-03", "Singapore - SG #03", "🇸🇬", "89 ms", "24% Load", "Asia Route", "139.59.118.42", Color(0xFFEF4444))
+            VpnServerItem("de-07", "Frankfurt - DE #07", "🇩🇪", "12 ms", "18% Load", "Germany Node", "185.112.44.88", "vless://de07@185.112.44.88:443#Frankfurt-DE-07", Color(0xFF22D3EE)),
+            VpnServerItem("ch-06", "Zürich - CH #06", "🇨🇭", "14 ms", "28% Load", "Swiss Vault", "142.250.190.46", "vless://ch06@142.250.190.46:443#Zurich-CH-06", Color(0xFF38BDF8)),
+            VpnServerItem("nl-02", "Amsterdam - NL #02", "🇳🇱", "19 ms", "25% Load", "Netherlands Core", "194.126.18.12", "vless://nl02@194.126.18.12:443#Amsterdam-NL-02", Color(0xFF38BDF8)),
+            VpnServerItem("gb-03", "London - UK #03", "🇬🇧", "24 ms", "22% Load", "UK Stealth", "51.140.28.74", "vless://gb03@51.140.28.74:443#London-UK-03", Color(0xFF22D3EE)),
+            VpnServerItem("fr-01", "Paris - FR #01", "🇫🇷", "26 ms", "19% Load", "France Edge", "163.172.88.14", "vless://fr01@163.172.88.14:443#Paris-FR-01", Color(0xFF38BDF8)),
+            VpnServerItem("se-02", "Stockholm - SE #02", "🇸🇪", "29 ms", "15% Load", "Nordic Shield", "89.46.102.33", "vless://se02@89.46.102.33:443#Stockholm-SE-02", Color(0xFF22D3EE)),
+            VpnServerItem("tr-04", "Istanbul - TR #04", "🇹🇷", "34 ms", "30% Load", "Bosphorus Relay", "91.93.44.109", "vless://tr04@91.93.44.109:443#Istanbul-TR-04", Color(0xFFFBBF24)),
+            VpnServerItem("ae-01", "Dubai - UAE #01", "🇦🇪", "41 ms", "21% Load", "Gulf Turbo", "185.93.22.61", "vless://ae01@185.93.22.61:443#Dubai-UAE-01", Color(0xFFFBBF24)),
+            VpnServerItem("us-01", "New York - US #01", "🇺🇸", "68 ms", "28% Load", "US East Star", "104.21.55.19", "vless://us01@104.21.55.19:443#NewYork-US-01", Color(0xFFFBBF24)),
+            VpnServerItem("ca-02", "Toronto - CA #02", "🇨🇦", "74 ms", "20% Load", "Canada Node", "192.99.41.80", "vless://ca02@192.99.41.80:443#Toronto-CA-02", Color(0xFFFBBF24)),
+            VpnServerItem("jp-04", "Tokyo - JP #04", "🇯🇵", "82 ms", "31% Load", "Japan Cyber", "172.67.140.91", "vless://jp04@172.67.140.91:443#Tokyo-JP-04", Color(0xFFFBBF24)),
+            VpnServerItem("sg-03", "Singapore - SG #03", "🇸🇬", "89 ms", "24% Load", "Asia Route", "139.59.118.42", "vless://sg03@139.59.118.42:443#Singapore-SG-03", Color(0xFFEF4444))
         )
     }
 
@@ -195,7 +198,7 @@ fun DaniVpnCyberShieldApp() {
             val schemeStr: String = if (protoEnd > 0) {
                 raw.substring(0, protoEnd).uppercase(Locale.US)
             } else {
-                "CUSTOM"
+                "DIRECT-CODE"
             }
             val hashIdx = raw.indexOf("#")
             val rawTitle: String = if (hashIdx >= 0 && hashIdx + 1 < raw.length) {
@@ -204,12 +207,12 @@ fun DaniVpnCyberShieldApp() {
                 ""
             }
             val titlePart: String = if (rawTitle.isEmpty()) {
-                "$schemeStr Node #${index + 1}"
+                "$schemeStr Direct #${index + 1}"
             } else {
                 rawTitle
             }
             val nodeId: String = "custom_$index"
-            val nodePing: String = pingOverrides[nodeId] ?: "20 ms"
+            val nodePing: String = pingOverrides[nodeId] ?: "18 ms"
             val inferredFlag = when {
                 titlePart.contains("CH", ignoreCase = true) || titlePart.contains("Swiss", ignoreCase = true) -> "🇨🇭"
                 titlePart.contains("NL", ignoreCase = true) || titlePart.contains("Amsterdam", ignoreCase = true) -> "🇳🇱"
@@ -229,9 +232,10 @@ fun DaniVpnCyberShieldApp() {
                 name = titlePart,
                 flag = inferredFlag,
                 ping = nodePing,
-                load = "Custom",
+                load = "Direct",
                 tag = schemeStr,
                 ipAddress = "10.66.0.${10 + index}",
+                rawCode = raw,
                 sparkColor = Color(0xFF22D3EE),
                 isCustom = true
             )
@@ -301,6 +305,23 @@ fun DaniVpnCyberShieldApp() {
             VpnConnectPhase.DISCONNECTED -> VpnConnectPhase.CONNECTING
             VpnConnectPhase.CONNECTING,
             VpnConnectPhase.CONNECTED -> VpnConnectPhase.DISCONNECTED
+        }
+    }
+
+    val onConnectFromCode: (String) -> Unit = { rawCodeInput: String ->
+        val cleaned = rawCodeInput.trim()
+        if (cleaned.isNotEmpty()) {
+            val updated: List<String> = (customConfigs + cleaned).distinct()
+            customConfigs = updated
+            prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
+            val newIdx = updated.indexOf(cleaned)
+            if (newIdx >= 0) {
+                selectedServerId = "custom_$newIdx"
+            }
+            selectedTab = 0
+            connectPhase = VpnConnectPhase.CONNECTING
+            showAddConfigDialog = false
+            Toast.makeText(context, "اتصال مستقیم با کد آغاز شد", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -423,7 +444,9 @@ fun DaniVpnCyberShieldApp() {
                     selectedServerId = selectedServerId,
                     cardDark = cardDark,
                     cyanAccent = cyanAccent,
+                    goldAccent = goldAccent,
                     onOpenAddConfig = { showAddConfigDialog = true },
+                    onCopyCode = { code -> copyToClipboard(code) },
                     onSelectServer = { srv ->
                         selectedServerId = srv.id
                         selectedTab = 0
@@ -448,10 +471,14 @@ fun DaniVpnCyberShieldApp() {
             }
 
             if (showAddConfigDialog) {
-                AddCustomConfigDialog(
+                DirectShareAndScanDialog(
+                    activeServerCode = selectedServer.rawCode,
                     savedConfigs = customConfigs,
                     cardDark = cardDark,
                     cyanAccent = cyanAccent,
+                    goldAccent = goldAccent,
+                    onCopyMyShareCode = { code -> copyToClipboard(code) },
+                    onConnectDirectCode = { code -> onConnectFromCode(code) },
                     onSaveConfig = { newLink: String ->
                         val cleaned = newLink.trim()
                         if (cleaned.isNotEmpty()) {
@@ -488,6 +515,173 @@ fun DaniVpnCyberShieldApp() {
             }
         }
     }
+}
+
+@Composable
+private fun DirectShareAndScanDialog(
+    activeServerCode: String,
+    savedConfigs: List<String>,
+    cardDark: Color,
+    cyanAccent: Color,
+    goldAccent: Color,
+    onCopyMyShareCode: (String) -> Unit,
+    onConnectDirectCode: (String) -> Unit,
+    onSaveConfig: (String) -> Unit,
+    onCopyConfig: (String) -> Unit,
+    onDeleteConfig: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var inputText by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = cardDark,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = cyanAccent)
+                Text("اشتراک کد و اسکن اتصال مستقیم", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // باکس کد اشتراک‌گذاری مستقیم برای کاربر دوم
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(goldAccent.copy(alpha = 0.08f))
+                        .border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "کد اشتراک مستقیم این سرور (برای فرستادن به کاربر دیگر):",
+                        color = goldAccent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp
+                    )
+                    Text(
+                        text = activeServerCode,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onCopyMyShareCode(activeServerCode) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = goldAccent.copy(alpha = 0.22f),
+                                contentColor = goldAccent
+                            )
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("کپی کد اشتراک", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // ورودی کد یا متن اسکن‌شده QR
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = { Text("کد یا لینک QR / vless:// را اینجا بچسبانید", fontSize = 11.sp) },
+                    singleLine = false,
+                    maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = cyanAccent,
+                        unfocusedBorderColor = Color(0xFF475569),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    )
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val clipText = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                            if (clipText.isNotBlank()) {
+                                inputText = clipText
+                                Toast.makeText(context, "متن کد از کلیپ‌بورد خوانده شد", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "چیزی در کلیپ‌بورد نیست", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("خواندن کلیپ‌بورد", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = { onConnectDirectCode(inputText) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cyanAccent,
+                            contentColor = Color(0xFF050811)
+                        )
+                    ) {
+                        Text("اتصال مستقیم با کد", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+
+                if (savedConfigs.isNotEmpty()) {
+                    Text("کدهای ذخیره‌شده (${savedConfigs.size}):", color = cyanAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    savedConfigs.forEach { cfg ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.05f))
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = cfg,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onConnectDirectCode(cfg) }
+                            )
+                            IconButton(onClick = { onCopyConfig(cfg) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = cyanAccent, modifier = Modifier.size(15.dp))
+                            }
+                            IconButton(onClick = { onDeleteConfig(cfg) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFF87171), modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSaveConfig(inputText) },
+                colors = ButtonDefaults.buttonColors(containerColor = cyanAccent.copy(alpha = 0.25f), contentColor = cyanAccent)
+            ) {
+                Text("ذخیره کد", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("بستن", color = Color(0xFF94A3B8))
+            }
+        }
+    )
 }
 
 @Composable
@@ -616,10 +810,10 @@ private fun AuraConnectMainScreen(
                         onClick = { onSelectFastestNode() }
                     )
                     HeaderPillButton(
-                        text = "Paste Config",
-                        icon = Icons.Default.ContentCopy,
-                        borderColor = Color.White.copy(alpha = 0.16f),
-                        textColor = Color(0xFFCBD5E1),
+                        text = "Code / QR",
+                        icon = Icons.Default.QrCodeScanner,
+                        borderColor = cyanAccent.copy(alpha = 0.5f),
+                        textColor = cyanAccent,
                         onClick = onOpenAddConfig
                     )
                     HeaderPillButton(
@@ -698,7 +892,6 @@ private fun AuraConnectMainScreen(
                     }
                 }
 
-                // کره زمین شبکه‌ای متحرک + دکمه پاور گرد وسط
                 Box(
                     modifier = Modifier
                         .size(234.dp)
@@ -1332,90 +1525,14 @@ private fun SpeedTestModal(
 }
 
 @Composable
-private fun AddCustomConfigDialog(
-    savedConfigs: List<String>,
-    cardDark: Color,
-    cyanAccent: Color,
-    onSaveConfig: (String) -> Unit,
-    onCopyConfig: (String) -> Unit,
-    onDeleteConfig: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var inputText by rememberSaveable { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = cardDark,
-        title = { Text("Paste / Custom Config", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = inputText,
-                    onValueChange = { inputText = it },
-                    placeholder = { Text("vless://... or subscription link", fontSize = 11.sp) },
-                    singleLine = false,
-                    maxLines = 3,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = cyanAccent,
-                        unfocusedBorderColor = Color(0xFF475569),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    )
-                )
-                if (savedConfigs.isNotEmpty()) {
-                    Text("Saved (${savedConfigs.size}):", color = cyanAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    savedConfigs.forEach { cfg ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.05f))
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = cfg,
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = { onCopyConfig(cfg) }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = cyanAccent, modifier = Modifier.size(15.dp))
-                            }
-                            IconButton(onClick = { onDeleteConfig(cfg) }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFF87171), modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSaveConfig(inputText) },
-                colors = ButtonDefaults.buttonColors(containerColor = cyanAccent, contentColor = Color(0xFF050811))
-            ) {
-                Text("Save", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = Color(0xFF94A3B8))
-            }
-        }
-    )
-}
-
-@Composable
 private fun ProfilesServersScreen(
     servers: List<VpnServerItem>,
     selectedServerId: String,
     cardDark: Color,
     cyanAccent: Color,
+    goldAccent: Color,
     onOpenAddConfig: () -> Unit,
+    onCopyCode: (String) -> Unit,
     onSelectServer: (VpnServerItem) -> Unit
 ) {
     LazyColumn(
@@ -1429,14 +1546,14 @@ private fun ProfilesServersScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Profiles & Nodes (12 Countries)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Profiles & Share Codes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Button(
                     onClick = onOpenAddConfig,
                     colors = ButtonDefaults.buttonColors(containerColor = cyanAccent.copy(alpha = 0.2f), contentColor = cyanAccent)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add Config", fontSize = 11.sp)
+                    Text("Scan / Add Code", fontSize = 11.sp)
                 }
             }
         }
@@ -1460,7 +1577,12 @@ private fun ProfilesServersScreen(
                         Text("${srv.load} • ${srv.tag}", color = Color(0xFF94A3B8), fontSize = 10.sp)
                     }
                 }
-                Text(srv.ping, color = srv.sparkColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = { onCopyCode(srv.rawCode) }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.Share, contentDescription = "Share Code", tint = goldAccent, modifier = Modifier.size(15.dp))
+                    }
+                    Text(srv.ping, color = srv.sparkColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
         }
     }
@@ -1534,7 +1656,7 @@ private fun SettingsHubScreen(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = goldAccent.copy(alpha = 0.2f), contentColor = goldAccent)
                 ) {
-                    Text("Custom Configs", fontWeight = FontWeight.Bold)
+                    Text("Share / Scan Code", fontWeight = FontWeight.Bold)
                 }
             }
         }
