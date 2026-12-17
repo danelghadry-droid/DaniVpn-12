@@ -99,14 +99,13 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            AuraSlide01App()
+            AuraSlide01StandaloneApp()
         }
     }
 }
@@ -128,11 +127,11 @@ private data class RouteNode(
 )
 
 @Composable
-fun AuraSlide01App() {
+fun AuraSlide01StandaloneApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) {
-        context.getSharedPreferences("aura_slide01_prefs", Context.MODE_PRIVATE)
+        context.getSharedPreferences("aura_slide01_standalone_prefs", Context.MODE_PRIVATE)
     }
 
     val bgDark = Color(0xFF040A07)
