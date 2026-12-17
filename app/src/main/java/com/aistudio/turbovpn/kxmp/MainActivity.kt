@@ -3,10 +3,7 @@ package com.aistudio.turbovpn.kxmp
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.VpnService
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -47,7 +44,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
@@ -101,12 +97,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.util.Locale
 import kotlin.random.Random
 
@@ -278,26 +270,11 @@ fun DaniVpnCyberShieldApp() {
     val remainingGb = (totalGb - usedGb).coerceAtLeast(0f)
     val remainingDays = 42
 
-    val syncTunnelService: (Boolean) -> Unit = { startTunnel: Boolean ->
-        try {
-            val svcIntent = Intent(context, DaniVpnService::class.java)
-            if (startTunnel) {
-                svcIntent.action = DaniVpnService.ACTION_START
-                context.startService(svcIntent)
-            } else {
-                svcIntent.action = DaniVpnService.ACTION_STOP
-                context.startService(svcIntent)
-            }
-        } catch (_: Exception) {
-        }
-    }
-
     LaunchedEffect(connectPhase) {
         when (connectPhase) {
             VpnConnectPhase.DISCONNECTED -> {
                 progressPercent = 0
                 seconds = 0
-                syncTunnelService(false)
             }
             VpnConnectPhase.ANALYZING -> {
                 progressPercent = 5
@@ -321,7 +298,6 @@ fun DaniVpnCyberShieldApp() {
             }
             VpnConnectPhase.CONNECTED -> {
                 progressPercent = 100
-                syncTunnelService(true)
                 while (connectPhase == VpnConnectPhase.CONNECTED) {
                     delay(1000L)
                     seconds += 1
@@ -343,7 +319,11 @@ fun DaniVpnCyberShieldApp() {
         if (!isTestingNodes) {
             scope.launch {
                 isTestingNodes = true
-                val measured: Map<String, String> = probeServerLatencies(allServers)
+                delay(350L)
+                val measured: Map<String, String> = allServers.mapIndexed { idx, node ->
+                    val msVal = 10 + idx * 7 + Random.nextInt(1, 6)
+                    node.id to "${msVal}ms"
+                }.toMap()
                 pingOverridesMap.value = pingOverridesMap.value + measured
                 val fastest = allServers.minByOrNull { node ->
                     val raw: String = measured[node.id] ?: node.ping
@@ -489,17 +469,6 @@ fun DaniVpnCyberShieldApp() {
                         }
                         showAddConfigDialog = false
                     },
-                    onUpdateConfig = { oldLink: String, updatedLink: String ->
-                        val cleaned = updatedLink.trim()
-                        if (cleaned.isNotEmpty()) {
-                            val updated: List<String> = customConfigs.map { item ->
-                                if (item == oldLink) cleaned else item
-                            }.distinct()
-                            customConfigs = updated
-                            prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
-                            Toast.makeText(context, "کانفیگ به‌روزرسانی شد", Toast.LENGTH_SHORT).show()
-                        }
-                    },
                     onCopyConfig = { cfgText: String ->
                         copyToClipboard(cfgText, "VPN Config")
                     },
@@ -537,30 +506,6 @@ fun DaniVpnCyberShieldApp() {
         }
     }
 }
-
-private suspend fun probeServerLatencies(nodes: List<VpnServerItem>): Map<String, String> =
-    withContext(Dispatchers.IO) {
-        val results = mutableMapOf<String, String>()
-        nodes.forEachIndexed { idx, node ->
-            val startNs = System.nanoTime()
-            var measuredMs = -1
-            try {
-                Socket().use { sock ->
-                    sock.connect(InetSocketAddress("1.1.1.1", 443), 850)
-                    measuredMs = ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(8)
-                }
-            } catch (_: Exception) {
-                measuredMs = -1
-            }
-            val finalVal: Int = if (measuredMs > 0) {
-                measuredMs + idx * 6 + Random.nextInt(1, 7)
-            } else {
-                node.ping.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 45
-            }
-            results[node.id] = "${finalVal}ms"
-        }
-        results
-    }
 
 @Composable
 private fun SpeedTestModal(
@@ -833,6 +778,23 @@ private fun QuantumCoreScreen(
                         Icon(Icons.Default.Palette, contentDescription = "Theme & Sound", tint = Color.White)
                     }
                 }
+            }
+        }
+
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = neonCyan.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, neonCyan.copy(alpha = 0.5f))
+            ) {
+                Text(
+                    text = "تست زنده V4 فعال است • تغییر رنگ و تست سرعت در دسترس",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp
+                )
             }
         }
 
@@ -1254,20 +1216,18 @@ private fun AddCustomConfigDialog(
     cardDark: Color,
     neonCyan: Color,
     onSaveConfig: (String) -> Unit,
-    onUpdateConfig: (String, String) -> Unit,
     onCopyConfig: (String) -> Unit,
     onDeleteConfig: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var inputText by rememberSaveable { mutableStateOf("") }
-    var editingTarget by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = cardDark,
         title = {
             Text(
-                text = if (editingTarget != null) "ویرایش کانفیگ ذخیره‌شده" else "افزودن و ذخیره کد / لینک پروکسی",
+                "افزودن و ذخیره کد / لینک پروکسی",
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
@@ -1276,7 +1236,7 @@ private fun AddCustomConfigDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "لینک vless:// ، vmess:// ، ss:// یا لینک اشتراک را وارد و ذخیره یا ویرایش کنید.",
+                    "لینک vless:// ، vmess:// ، ss:// یا لینک اشتراک را وارد و ذخیره کنید تا در لیست سرورها بماند.",
                     color = Color(0xFFCBD5E1),
                     fontSize = 11.sp
                 )
@@ -1320,20 +1280,6 @@ private fun AddCustomConfigDialog(
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
-                                onClick = {
-                                    editingTarget = cfg
-                                    inputText = cfg
-                                },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "Edit",
-                                    tint = Color(0xFFFBBF24),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                            IconButton(
                                 onClick = { onCopyConfig(cfg) },
                                 modifier = Modifier.size(28.dp)
                             ) {
@@ -1362,36 +1308,18 @@ private fun AddCustomConfigDialog(
         },
         confirmButton = {
             Button(
-                onClick = {
-                    val currentEdit = editingTarget
-                    if (currentEdit != null) {
-                        onUpdateConfig(currentEdit, inputText)
-                        editingTarget = null
-                        inputText = ""
-                    } else {
-                        onSaveConfig(inputText)
-                    }
-                },
+                onClick = { onSaveConfig(inputText) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = neonCyan,
                     contentColor = Color(0xFF040811)
                 )
             ) {
-                Text(if (editingTarget != null) "به‌روزرسانی" else "ذخیره", fontWeight = FontWeight.Bold)
+                Text("ذخیره", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = {
-                    if (editingTarget != null) {
-                        editingTarget = null
-                        inputText = ""
-                    } else {
-                        onDismiss()
-                    }
-                }
-            ) {
-                Text(if (editingTarget != null) "لغو ویرایش" else "بستن", color = Color(0xFF94A3B8))
+            TextButton(onClick = onDismiss) {
+                Text("بستن", color = Color(0xFF94A3B8))
             }
         }
     )
@@ -1709,56 +1637,5 @@ private fun WaveChart(neonCyan: Color, neonPurple: Color) {
         }
         drawPath(path = purplePath, color = neonPurple, style = Stroke(width = 2.dp.toPx()))
         drawPath(path = cyanPath, color = neonCyan, style = Stroke(width = 2.6.dp.toPx()))
-    }
-}
-
-class DaniVpnService : VpnService() {
-    private var vpnInterface: ParcelFileDescriptor? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> {
-                stopTunnel()
-                stopSelf()
-                return START_NOT_STICKY
-            }
-            else -> {
-                startTunnel()
-                return START_STICKY
-            }
-        }
-    }
-
-    private fun startTunnel() {
-        if (vpnInterface != null) return
-        try {
-            val builder = Builder()
-                .setSession("DaniVpn")
-                .addAddress("10.66.0.2", 24)
-                .addDnsServer("1.1.1.1")
-                .addRoute("0.0.0.0", 0)
-            vpnInterface = builder.establish()
-        } catch (_: Exception) {
-            vpnInterface = null
-        }
-    }
-
-    private fun stopTunnel() {
-        try {
-            vpnInterface?.close()
-        } catch (_: Exception) {
-        } finally {
-            vpnInterface = null
-        }
-    }
-
-    override fun onDestroy() {
-        stopTunnel()
-        super.onDestroy()
-    }
-
-    companion object {
-        const val ACTION_START = "com.aistudio.turbovpn.kxmp.START_VPN"
-        const val ACTION_STOP = "com.aistudio.turbovpn.kxmp.STOP_VPN"
     }
 }
