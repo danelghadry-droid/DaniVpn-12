@@ -45,6 +45,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.CheckCircle
@@ -101,6 +102,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -115,11 +117,8 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
@@ -750,29 +749,29 @@ private fun DaniConnectMainScreen(
     val s = (seconds % 60).toString().padStart(2, '0')
     val timerText = "$h:$m:$s"
 
-    val infiniteTransition = rememberInfiniteTransition(label = "living_globe_anim")
+    val infiniteTransition = rememberInfiniteTransition(label = "cyber_shield_anim")
 
-    // چرخش زنده پیوسته کره زمین و مدارها
-    val globePhase by infiniteTransition.animateFloat(
+    val circuitFlow by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isConnecting) 1700 else 5600, easing = LinearEasing),
+            animation = tween(durationMillis = if (isConnecting) 1400 else 3600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "globe_rotation"
+        label = "circuit_pulse_flow"
     )
-    val haloAngle by infiniteTransition.animateFloat(
+
+    val ringSpin by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isConnecting) 1500 else 2800, easing = LinearEasing),
+            animation = tween(durationMillis = if (isConnecting) 1500 else 3200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "halo_sweep"
+        label = "ring_rotation"
     )
 
-    // ضربان قلب (lub-dub) وقتی وضعیت CONNECTED است
+    // ضربان قلب زنده وقتی اتصال برقرار است
     val heartbeatScale by infiniteTransition.animateFloat(
         initialValue = 1.0f,
         targetValue = 1.0f,
@@ -781,7 +780,7 @@ private fun DaniConnectMainScreen(
                 config = KeyframesSpec.KeyframesSpecConfig<Float>().apply {
                     durationMillis = 1000
                     1.00f at 0
-                    1.10f at 120 using FastOutSlowInEasing
+                    1.11f at 120 using FastOutSlowInEasing
                     0.98f at 240 using FastOutSlowInEasing
                     1.07f at 360 using FastOutSlowInEasing
                     1.00f at 520 using FastOutSlowInEasing
@@ -790,7 +789,7 @@ private fun DaniConnectMainScreen(
             ),
             repeatMode = RepeatMode.Restart
         ),
-        label = "heartbeat_beat"
+        label = "heartbeat_pulse"
     )
 
     val activePulseScale = if (isConnected) heartbeatScale else if (isConnecting) 1.03f else 1.0f
@@ -863,120 +862,151 @@ private fun DaniConnectMainScreen(
                     }
                 }
 
+                // سپر سایبری متحرک با خطوط مدار الکترونیکی زنده + دکمه پاور گرد وسط
                 Box(
-                    modifier = Modifier.size(240.dp).clip(CircleShape).clickable { onToggleConnect() },
+                    modifier = Modifier
+                        .size(width = 270.dp, height = 248.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val globeRadius = size.minDimension * 0.42f * (if (isConnected) (0.97f + (activePulseScale - 1f) * 0.6f) else 1f)
+                        val w = size.width
+                        val h = size.height
+                        val cx = w / 2f
+                        val cy = h / 2f
+                        val shieldScale = if (isConnected) (0.98f + (activePulseScale - 1f) * 0.55f) else 1.0f
 
+                        // هاله پشت سپر
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.30f) else Color(0xFF1E3A8A).copy(alpha = 0.24f), Color.Transparent),
-                                center = center,
-                                radius = globeRadius * 1.24f
+                                colors = listOf(
+                                    if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.24f) else Color(0xFF0E7490).copy(alpha = 0.16f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(cx, cy),
+                                radius = w * 0.46f
                             ),
-                            radius = globeRadius * 1.24f,
-                            center = center
+                            radius = w * 0.46f,
+                            center = Offset(cx, cy)
                         )
 
-                        // مدار چرخان زنده دور تا دور کره زمین
-                        rotate(degrees = haloAngle * 0.65f, pivot = center) {
-                            drawOval(
-                                brush = Brush.sweepGradient(listOf(cyanAccent.copy(alpha = 0.85f), goldAccent.copy(alpha = 0.75f), Color.Transparent, cyanAccent.copy(alpha = 0.85f))),
-                                topLeft = Offset(center.x - globeRadius * 1.15f, center.y - globeRadius * 0.56f),
-                                size = Size(globeRadius * 2.30f, globeRadius * 1.12f),
-                                style = Stroke(width = 2.2.dp.toPx())
+                        // خطوط مدار الکترونیکی چپ و راست با نقطه‌های متحرک
+                        for (rowIdx in 0..3) {
+                            val yLine = cy - 42.dp.toPx() + rowIdx * 28.dp.toPx()
+                            val leftStart = 12.dp.toPx()
+                            val leftEnd = cx - 72.dp.toPx()
+                            drawLine(
+                                color = cyanAccent.copy(alpha = 0.28f),
+                                start = Offset(leftStart, yLine),
+                                end = Offset(leftEnd, yLine),
+                                strokeWidth = 1.4.dp.toPx(),
+                                cap = StrokeCap.Round
                             )
+                            drawCircle(color = cyanAccent.copy(alpha = 0.7f), radius = 2.5.dp.toPx(), center = Offset(leftStart, yLine))
+
+                            val pulseXLeft = leftStart + ((circuitFlow + rowIdx * 0.23f) % 1f) * (leftEnd - leftStart)
+                            drawCircle(color = goldAccent, radius = 3.2.dp.toPx(), center = Offset(pulseXLeft, yLine))
+
+                            val rightStart = cx + 72.dp.toPx()
+                            val rightEnd = w - 12.dp.toPx()
+                            drawLine(
+                                color = goldAccent.copy(alpha = 0.26f),
+                                start = Offset(rightStart, yLine),
+                                end = Offset(rightEnd, yLine),
+                                strokeWidth = 1.4.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            drawCircle(color = goldAccent.copy(alpha = 0.7f), radius = 2.5.dp.toPx(), center = Offset(rightEnd, yLine))
+
+                            val pulseXRight = rightEnd - ((circuitFlow + rowIdx * 0.19f) % 1f) * (rightEnd - rightStart)
+                            drawCircle(color = cyanAccent, radius = 3.2.dp.toPx(), center = Offset(pulseXRight, yLine))
                         }
 
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0xFF133056), Color(0xFF071121), Color(0xFF030711)),
-                                center = Offset(center.x - globeRadius * 0.22f, center.y - globeRadius * 0.22f),
-                                radius = globeRadius * 1.05f
+                        // شکل سپر سایبری بیرونی و داخلی
+                        val sw = w * 0.34f * shieldScale
+                        val sh = h * 0.44f * shieldScale
+                        val shieldPath = Path().apply {
+                            moveTo(cx, cy - sh)
+                            lineTo(cx + sw, cy - sh * 0.62f)
+                            lineTo(cx + sw * 0.86f, cy + sh * 0.25f)
+                            lineTo(cx, cy + sh)
+                            lineTo(cx - sw * 0.86f, cy + sh * 0.25f)
+                            lineTo(cx - sw, cy - sh * 0.62f)
+                            close()
+                        }
+
+                        val innerSw = sw * 0.83f
+                        val innerSh = sh * 0.83f
+                        val innerShieldPath = Path().apply {
+                            moveTo(cx, cy - innerSh)
+                            lineTo(cx + innerSw, cy - innerSh * 0.62f)
+                            lineTo(cx + innerSw * 0.86f, cy + innerSh * 0.25f)
+                            lineTo(cx, cy + innerSh)
+                            lineTo(cx - innerSw * 0.86f, cy + innerSh * 0.25f)
+                            lineTo(cx - innerSw, cy - innerSh * 0.62f)
+                            close()
+                        }
+
+                        drawPath(
+                            path = shieldPath,
+                            brush = Brush.linearGradient(
+                                listOf(cyanAccent, goldAccent, cyanAccent)
                             ),
-                            radius = globeRadius,
-                            center = center
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                        drawPath(
+                            path = innerShieldPath,
+                            color = cyanAccent.copy(alpha = 0.42f),
+                            style = Stroke(width = 1.5.dp.toPx())
                         )
 
-                        listOf(-0.6f, -0.3f, 0f, 0.3f, 0.6f).forEach { lat ->
-                            val yOff = center.y + lat * globeRadius
-                            val halfWidth = globeRadius * sqrt((1f - lat * lat).coerceAtLeast(0f))
-                            drawOval(
-                                color = cyanAccent.copy(alpha = 0.25f),
-                                topLeft = Offset(center.x - halfWidth, yOff - globeRadius * 0.08f),
-                                size = Size(halfWidth * 2f, globeRadius * 0.16f),
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
-
-                        for (mIdx in 0..5) {
-                            val phaseShift = ((mIdx / 6f) + globePhase) % 1f
-                            val lonAngle = phaseShift * 2.0 * PI
-                            val xRadius = (globeRadius * cos(lonAngle)).toFloat()
-                            drawOval(
-                                color = if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.38f) else Color(0xFF38BDF8).copy(alpha = 0.24f),
-                                topLeft = Offset(center.x - abs(xRadius), center.y - globeRadius),
-                                size = Size((abs(xRadius) * 2f).coerceAtLeast(2f), globeRadius * 2f),
-                                style = Stroke(width = 1.15.dp.toPx())
-                            )
-                        }
-
-                        for (nIdx in 0..18) {
-                            val theta = (nIdx * 0.58f) + globePhase * 2f * PI.toFloat()
-                            val phi = (((nIdx * 37) % 100) / 100f - 0.5f) * 1.2f
-                            val px = center.x + (globeRadius * 0.84f * cos(phi.toDouble()) * cos(theta.toDouble())).toFloat()
-                            val py = center.y + (globeRadius * 0.84f * sin(phi.toDouble())).toFloat()
-                            drawCircle(
-                                color = if (nIdx % 3 == 0) goldAccent else cyanAccent,
-                                radius = if (nIdx % 3 == 0) 3.1.dp.toPx() else 2.2.dp.toPx(),
-                                center = Offset(px, py)
-                            )
-                        }
-
-                        rotate(degrees = haloAngle, pivot = center) {
+                        // حلقه چرخان اطراف دکمه پاور وسط سپر
+                        val ringRadius = 56.dp.toPx() * shieldScale
+                        rotate(degrees = ringSpin, pivot = Offset(cx, cy - 4.dp.toPx())) {
                             drawArc(
-                                brush = Brush.sweepGradient(listOf(cyanAccent, goldAccent, Color.Transparent, cyanAccent)),
+                                brush = Brush.sweepGradient(
+                                    listOf(cyanAccent, goldAccent, Color.Transparent, cyanAccent)
+                                ),
                                 startAngle = 0f,
-                                sweepAngle = 300f,
+                                sweepAngle = 290f,
                                 useCenter = false,
-                                topLeft = Offset(center.x - globeRadius * 0.64f, center.y - globeRadius * 0.64f),
-                                size = Size(globeRadius * 1.28f, globeRadius * 1.28f),
-                                style = Stroke(width = 3.5.dp.toPx())
+                                topLeft = Offset(cx - ringRadius, cy - 4.dp.toPx() - ringRadius),
+                                size = Size(ringRadius * 2f, ringRadius * 2f),
+                                style = Stroke(width = 3.dp.toPx())
                             )
                         }
 
                         if (isConnecting) {
+                            val progRadius = 64.dp.toPx()
                             drawArc(
                                 color = goldAccent,
                                 startAngle = -90f,
                                 sweepAngle = 360f * animatedProgress,
                                 useCenter = false,
-                                topLeft = Offset(center.x - globeRadius * 0.74f, center.y - globeRadius * 0.74f),
-                                size = Size(globeRadius * 1.48f, globeRadius * 1.48f),
+                                topLeft = Offset(cx - progRadius, cy - 4.dp.toPx() - progRadius),
+                                size = Size(progRadius * 2f, progRadius * 2f),
                                 style = Stroke(width = 3.dp.toPx())
                             )
                         }
                     }
 
-                    // دکمه پاور گرد با تپش ضربان‌قلب هنگام اتصال
+                    // دکمه پاور گرد وسط سپر با ضربان قلب
                     Box(
                         modifier = Modifier
-                            .size(106.dp)
+                            .size(100.dp)
                             .scale(activePulseScale)
                             .clip(CircleShape)
                             .background(Brush.radialGradient(colors = listOf(Color(0xFF172740), Color(0xFF0A1220))))
                             .border(
-                                width = if (isConnected) 2.6.dp else 2.dp,
+                                width = if (isConnected) 2.5.dp else 2.dp,
                                 brush = Brush.linearGradient(listOf(cyanAccent, goldAccent)),
                                 shape = CircleShape
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Icon(Icons.Default.PowerSettingsNew, contentDescription = "Power", tint = if (isConnected) cyanAccent else Color.White, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Default.PowerSettingsNew, contentDescription = "Power", tint = if (isConnected) cyanAccent else Color.White, modifier = Modifier.size(26.dp))
                             Text(
                                 text = when (connectPhase) {
                                     VpnConnectPhase.DISCONNECTED -> "CONNECT"
