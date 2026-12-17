@@ -180,7 +180,8 @@ fun DaniVpnCyberShieldApp() {
         mutableStateOf(loadedSet.toList().sorted())
     }
 
-    var pingOverrides by remember { mutableStateOf>(emptyMap()) }
+    val pingOverridesState = remember { mutableStateOf>(emptyMap()) }
+    val pingOverrides: Map<String, String> = pingOverridesState.value
 
     val defaultServers: List<VpnServerItem> = remember {
         listOf(
@@ -195,22 +196,30 @@ fun DaniVpnCyberShieldApp() {
 
     val allServers: List<VpnServerItem> = remember(defaultServers, customConfigs, pingOverrides) {
         val manualNodes: List<VpnServerItem> = customConfigs.mapIndexed { index, raw ->
-            val schemeStr: String = if ("://" in raw) {
-                raw.substringBefore("://").uppercase(Locale.US)
+            val protoEnd = raw.indexOf("://")
+            val schemeStr: String = if (protoEnd > 0) {
+                raw.substring(0, protoEnd).uppercase(Locale.US)
             } else {
                 "CUSTOM"
             }
-            val titlePart: String = if ("#" in raw) {
-                raw.substringAfter("#").trim()
+            val hashIdx = raw.indexOf("#")
+            val rawTitle: String = if (hashIdx >= 0 && hashIdx + 1 < raw.length) {
+                raw.substring(hashIdx + 1).trim()
             } else {
                 ""
-            }.ifBlank { "$schemeStr Server #${index + 1}" }
+            }
+            val titlePart: String = if (rawTitle.isEmpty()) {
+                "$schemeStr Server #${index + 1}"
+            } else {
+                rawTitle
+            }
             val nodeId: String = "custom_$index"
+            val nodePing: String = pingOverrides[nodeId] ?: "24ms"
             VpnServerItem(
                 id = nodeId,
                 name = titlePart,
                 flag = "🔑",
-                ping = pingOverrides[nodeId] ?: "24ms",
+                ping = nodePing,
                 load = "Custom",
                 tag = schemeStr,
                 sparkColor = Color(0xFF22D3EE),
@@ -302,10 +311,10 @@ fun DaniVpnCyberShieldApp() {
         if (!isTestingNodes) {
             scope.launch {
                 isTestingNodes = true
-                val measured = probeServerLatencies(allServers)
-                pingOverrides = pingOverrides + measured
+                val measured: Map<String, String> = probeServerLatencies(allServers)
+                pingOverridesState.value = pingOverridesState.value + measured
                 val fastest = allServers.minByOrNull { node ->
-                    val raw = measured[node.id] ?: node.ping
+                    val raw: String = measured[node.id] ?: node.ping
                     raw.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 999
                 }
                 if (fastest != null) {
@@ -488,16 +497,16 @@ private suspend fun probeServerLatencies(nodes: List<VpnServerItem>): Map<String
         val results = mutableMapOf<String, String>()
         nodes.forEachIndexed { idx, node ->
             val startNs = System.nanoTime()
-            var measuredMs: Int? = null
+            var measuredMs = -1
             try {
                 Socket().use { sock ->
                     sock.connect(InetSocketAddress("1.1.1.1", 443), 850)
                     measuredMs = ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(8)
                 }
             } catch (_: Exception) {
-                measuredMs = null
+                measuredMs = -1
             }
-            val finalVal = if (measuredMs != null) {
+            val finalVal: Int = if (measuredMs > 0) {
                 measuredMs + idx * 6 + Random.nextInt(1, 7)
             } else {
                 node.ping.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 45
