@@ -106,8 +106,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
@@ -172,11 +174,18 @@ fun DaniVpnCyberShieldApp() {
 
     val defaultServers: List<VpnServerItem> = remember {
         listOf(
-            VpnServerItem("ch-06", "Zürich - CH #06", "🇨🇭", "14 ms", "28% Load", "Swiss Node", "142.250.190.46", Color(0xFF22D3EE)),
-            VpnServerItem("de-07", "Frankfurt - DE #07", "🇩🇪", "19 ms", "18% Load", "Recommended AI", "185.112.44.88", Color(0xFF10B981)),
-            VpnServerItem("nl-02", "Amsterdam - NL #02", "🇳🇱", "24 ms", "25% Load", "P2P Optimized", "194.126.18.12", Color(0xFF38BDF8)),
-            VpnServerItem("us-01", "New York - US #01", "🇺🇸", "68 ms", "28% Load", "4K Streaming", "104.21.55.19", Color(0xFFFBBF24)),
-            VpnServerItem("jp-04", "Tokyo - JP #04", "🇯🇵", "82 ms", "31% Load", "Low-Jitter", "172.67.140.91", Color(0xFFFBBF24))
+            VpnServerItem("de-07", "Frankfurt - DE #07", "🇩🇪", "12 ms", "18% Load", "Germany Node", "185.112.44.88", Color(0xFF22D3EE)),
+            VpnServerItem("ch-06", "Zürich - CH #06", "🇨🇭", "14 ms", "28% Load", "Swiss Vault", "142.250.190.46", Color(0xFF38BDF8)),
+            VpnServerItem("nl-02", "Amsterdam - NL #02", "🇳🇱", "19 ms", "25% Load", "Netherlands Core", "194.126.18.12", Color(0xFF38BDF8)),
+            VpnServerItem("gb-03", "London - UK #03", "🇬🇧", "24 ms", "22% Load", "UK Stealth", "51.140.28.74", Color(0xFF22D3EE)),
+            VpnServerItem("fr-01", "Paris - FR #01", "🇫🇷", "26 ms", "19% Load", "France Edge", "163.172.88.14", Color(0xFF38BDF8)),
+            VpnServerItem("se-02", "Stockholm - SE #02", "🇸🇪", "29 ms", "15% Load", "Nordic Shield", "89.46.102.33", Color(0xFF22D3EE)),
+            VpnServerItem("tr-04", "Istanbul - TR #04", "🇹🇷", "34 ms", "30% Load", "Bosphorus Relay", "91.93.44.109", Color(0xFFFBBF24)),
+            VpnServerItem("ae-01", "Dubai - UAE #01", "🇦🇪", "41 ms", "21% Load", "Gulf Turbo", "185.93.22.61", Color(0xFFFBBF24)),
+            VpnServerItem("us-01", "New York - US #01", "🇺🇸", "68 ms", "28% Load", "US East Star", "104.21.55.19", Color(0xFFFBBF24)),
+            VpnServerItem("ca-02", "Toronto - CA #02", "🇨🇦", "74 ms", "20% Load", "Canada Node", "192.99.41.80", Color(0xFFFBBF24)),
+            VpnServerItem("jp-04", "Tokyo - JP #04", "🇯🇵", "82 ms", "31% Load", "Japan Cyber", "172.67.140.91", Color(0xFFFBBF24)),
+            VpnServerItem("sg-03", "Singapore - SG #03", "🇸🇬", "89 ms", "24% Load", "Asia Route", "139.59.118.42", Color(0xFFEF4444))
         )
     }
 
@@ -200,11 +209,25 @@ fun DaniVpnCyberShieldApp() {
                 rawTitle
             }
             val nodeId: String = "custom_$index"
-            val nodePing: String = pingOverrides[nodeId] ?: "24 ms"
+            val nodePing: String = pingOverrides[nodeId] ?: "20 ms"
+            val inferredFlag = when {
+                titlePart.contains("CH", ignoreCase = true) || titlePart.contains("Swiss", ignoreCase = true) -> "🇨🇭"
+                titlePart.contains("NL", ignoreCase = true) || titlePart.contains("Amsterdam", ignoreCase = true) -> "🇳🇱"
+                titlePart.contains("UK", ignoreCase = true) || titlePart.contains("GB", ignoreCase = true) || titlePart.contains("London", ignoreCase = true) -> "🇬🇧"
+                titlePart.contains("FR", ignoreCase = true) || titlePart.contains("Paris", ignoreCase = true) -> "🇫🇷"
+                titlePart.contains("SE", ignoreCase = true) || titlePart.contains("Sweden", ignoreCase = true) -> "🇸🇪"
+                titlePart.contains("TR", ignoreCase = true) || titlePart.contains("Turkey", ignoreCase = true) -> "🇹🇷"
+                titlePart.contains("AE", ignoreCase = true) || titlePart.contains("Dubai", ignoreCase = true) -> "🇦🇪"
+                titlePart.contains("US", ignoreCase = true) || titlePart.contains("USA", ignoreCase = true) -> "🇺🇸"
+                titlePart.contains("CA", ignoreCase = true) || titlePart.contains("Canada", ignoreCase = true) -> "🇨🇦"
+                titlePart.contains("JP", ignoreCase = true) || titlePart.contains("Tokyo", ignoreCase = true) -> "🇯🇵"
+                titlePart.contains("SG", ignoreCase = true) || titlePart.contains("Singapore", ignoreCase = true) -> "🇸🇬"
+                else -> "🇩🇪"
+            }
             VpnServerItem(
                 id = nodeId,
                 name = titlePart,
-                flag = "🔑",
+                flag = inferredFlag,
                 ping = nodePing,
                 load = "Custom",
                 tag = schemeStr,
@@ -220,7 +243,7 @@ fun DaniVpnCyberShieldApp() {
         manualNodes + mappedDefaults
     }
 
-    var selectedServerId by rememberSaveable { mutableStateOf("ch-06") }
+    var selectedServerId by rememberSaveable { mutableStateOf("de-07") }
     val selectedServer: VpnServerItem = remember(allServers, selectedServerId) {
         allServers.firstOrNull { it.id == selectedServerId } ?: allServers.first()
     }
@@ -287,7 +310,7 @@ fun DaniVpnCyberShieldApp() {
                 isTestingNodes = true
                 delay(350L)
                 val measured: Map<String, String> = allServers.mapIndexed { idx, node ->
-                    val msVal = 11 + idx * 7 + Random.nextInt(1, 5)
+                    val msVal = 11 + idx * 5 + Random.nextInt(1, 5)
                     node.id to "$msVal ms"
                 }.toMap()
                 pingOverridesMap.value = pingOverridesMap.value + measured
@@ -447,7 +470,7 @@ fun DaniVpnCyberShieldApp() {
                         val updated: List<String> = customConfigs.filterNot { item -> item == target }
                         customConfigs = updated
                         prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
-                        selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: "ch-06"
+                        selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: "de-07"
                     },
                     onDismiss = { showAddConfigDialog = false }
                 )
@@ -668,17 +691,17 @@ private fun AuraConnectMainScreen(
                             )
                         }
                         Text(
-                            text = "${selectedServer.ipAddress} • ${selectedServer.name}",
+                            text = "${selectedServer.flag} ${selectedServer.ipAddress} • ${selectedServer.name}",
                             color = Color(0xFF94A3B8),
                             fontSize = 10.sp
                         )
                     }
                 }
 
-                // کره زمین متحرک نورپردازی‌شده با دکمه پاور گرد در مرکز
+                // کره زمین شبکه‌ای متحرک + دکمه پاور گرد وسط
                 Box(
                     modifier = Modifier
-                        .size(228.dp)
+                        .size(234.dp)
                         .clip(CircleShape)
                         .clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
@@ -687,11 +710,10 @@ private fun AuraConnectMainScreen(
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val globeRadius = size.minDimension * 0.44f
 
-                        // هاله نورانی پس‌زمینه کره زمین
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.24f) else Color(0xFF1E3A8A).copy(alpha = 0.22f),
+                                    if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.25f) else Color(0xFF1E3A8A).copy(alpha = 0.22f),
                                     Color.Transparent
                                 ),
                                 center = center,
@@ -701,11 +723,10 @@ private fun AuraConnectMainScreen(
                             center = center
                         )
 
-                        // بدنه تیره کره زمین
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFF102847),
+                                    Color(0xFF112A4A),
                                     Color(0xFF071121),
                                     Color(0xFF030711)
                                 ),
@@ -716,11 +737,10 @@ private fun AuraConnectMainScreen(
                             center = center
                         )
 
-                        // خطوط طول و عرض جغرافیایی متحرک
                         val latFractions = listOf(-0.6f, -0.3f, 0f, 0.3f, 0.6f)
                         latFractions.forEach { lat ->
                             val yOff = center.y + lat * globeRadius
-                            val halfWidth = globeRadius * kotlin.math.sqrt((1f - lat * lat).coerceAtLeast(0f))
+                            val halfWidth = globeRadius * sqrt((1f - lat * lat).coerceAtLeast(0f))
                             drawOval(
                                 color = cyanAccent.copy(alpha = 0.22f),
                                 topLeft = Offset(center.x - halfWidth, yOff - globeRadius * 0.08f),
@@ -734,16 +754,15 @@ private fun AuraConnectMainScreen(
                             val lonAngle = (phaseShift * 2.0 * PI)
                             val xRadius = (globeRadius * cos(lonAngle)).toFloat()
                             drawOval(
-                                color = if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.34f) else Color(0xFF38BDF8).copy(alpha = 0.22f),
-                                topLeft = Offset(center.x - kotlin.math.abs(xRadius), center.y - globeRadius),
-                                size = Size((kotlin.math.abs(xRadius) * 2f).coerceAtLeast(2f), globeRadius * 2f),
+                                color = if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.35f) else Color(0xFF38BDF8).copy(alpha = 0.22f),
+                                topLeft = Offset(center.x - abs(xRadius), center.y - globeRadius),
+                                size = Size((abs(xRadius) * 2f).coerceAtLeast(2f), globeRadius * 2f),
                                 style = Stroke(width = 1.1.dp.toPx())
                             )
                         }
 
-                        // نقاط نورانی گره‌ها و مسیرهای نوری روی کره زمین
-                        for (nIdx in 0..15) {
-                            val theta = ((nIdx * 0.63f) + globePhase * 2f * PI.toFloat())
+                        for (nIdx in 0..16) {
+                            val theta = ((nIdx * 0.62f) + globePhase * 2f * PI.toFloat())
                             val phi = (((nIdx * 37) % 100) / 100f - 0.5f) * 1.2f
                             val px = center.x + (globeRadius * 0.84f * cos(phi.toDouble()) * cos(theta.toDouble())).toFloat()
                             val py = center.y + (globeRadius * 0.84f * sin(phi.toDouble())).toFloat()
@@ -754,7 +773,22 @@ private fun AuraConnectMainScreen(
                             )
                         }
 
-                        // حلقه نورانی چرخان دور کره زمین و دکمه پاور
+                        val nodeAngle = (0.42f + globePhase * 0.35f) * 2.0 * PI
+                        val nodePos = Offset(
+                            x = center.x + (globeRadius * 0.68f * cos(nodeAngle)).toFloat(),
+                            y = center.y - globeRadius * 0.38f + (globeRadius * 0.10f * sin(nodeAngle)).toFloat()
+                        )
+                        drawCircle(
+                            color = goldAccent.copy(alpha = if (isConnected || isConnecting) 0.4f else 0.2f),
+                            radius = 12.dp.toPx(),
+                            center = nodePos
+                        )
+                        drawCircle(
+                            color = goldAccent,
+                            radius = 4.dp.toPx(),
+                            center = nodePos
+                        )
+
                         rotate(degrees = haloAngle, pivot = center) {
                             drawArc(
                                 brush = Brush.sweepGradient(
@@ -787,7 +821,6 @@ private fun AuraConnectMainScreen(
                         }
                     }
 
-                    // دکمه پاور گرد در مرکز کره زمین
                     Box(
                         modifier = Modifier
                             .size(106.dp)
@@ -842,16 +875,21 @@ private fun AuraConnectMainScreen(
                     }
                 }
 
-                Text(
-                    text = if (isConnected) timerText else if (isConnecting) "$progressPercent%" else "00:00:00",
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(selectedServer.flag, fontSize = 15.sp)
+                    Text(
+                        text = if (isConnected) timerText else if (isConnecting) "$progressPercent%" else "00:00:00",
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp
+                    )
+                }
             }
         }
 
-        // نوار پروتکل‌ها دقیقاً مثل اسکرین‌شات
         item {
             Row(
                 modifier = Modifier
@@ -884,7 +922,6 @@ private fun AuraConnectMainScreen(
             }
         }
 
-        // کارت سرور منتخب + دکمه AUTO-SELECT FASTEST NODE
         item {
             Column(
                 modifier = Modifier
@@ -958,7 +995,6 @@ private fun AuraConnectMainScreen(
             }
         }
 
-        // کارت دانلود / آپلود و رادیکال سرعت
         item {
             val mult = if (radicalSpeedEnabled) 1.0f else 0.55f
             val dlVal = if (isConnected) String.format(Locale.US, "%.1f", 142.8f * mult) else "0.0"
@@ -1020,7 +1056,6 @@ private fun AuraConnectMainScreen(
             }
         }
 
-        // نوار حالت‌های مسیریابی + سوییچ‌ها
         item {
             Column(
                 modifier = Modifier
@@ -1123,7 +1158,6 @@ private fun AuraConnectMainScreen(
             }
         }
 
-        // باکس اشتراک VIP
         item {
             val ratio = (remainingGb / totalGb).coerceIn(0f, 1f)
             Column(
@@ -1395,7 +1429,7 @@ private fun ProfilesServersScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Profiles & Nodes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Profiles & Nodes (12 Countries)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Button(
                     onClick = onOpenAddConfig,
                     colors = ButtonDefaults.buttonColors(containerColor = cyanAccent.copy(alpha = 0.2f), contentColor = cyanAccent)
