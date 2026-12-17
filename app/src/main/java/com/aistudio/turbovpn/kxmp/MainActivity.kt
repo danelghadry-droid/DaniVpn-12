@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.KeyframesSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -94,6 +95,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -183,8 +185,8 @@ fun DaniVpnCyberShieldApp() {
 
     val defaultServers: List<VpnServerItem> = remember {
         listOf(
+            VpnServerItem("ch-06", "Zürich - CH #06", "🇨🇭", "14 ms", "28% Load", "Swiss Node", "142.250.190.46", "vless://ch06@142.250.190.46:443#Zurich-CH-06", Color(0xFF22D3EE)),
             VpnServerItem("de-07", "Frankfurt - DE #07", "🇩🇪", "12 ms", "18% Load", "Germany Node", "185.112.44.88", "vless://de07@185.112.44.88:443#Frankfurt-DE-07", Color(0xFF22D3EE)),
-            VpnServerItem("ch-06", "Zürich - CH #06", "🇨🇭", "14 ms", "28% Load", "Swiss Vault", "142.250.190.46", "vless://ch06@142.250.190.46:443#Zurich-CH-06", Color(0xFF38BDF8)),
             VpnServerItem("nl-02", "Amsterdam - NL #02", "🇳🇱", "19 ms", "25% Load", "Netherlands Core", "194.126.18.12", "vless://nl02@194.126.18.12:443#Amsterdam-NL-02", Color(0xFF38BDF8)),
             VpnServerItem("gb-03", "London - UK #03", "🇬🇧", "24 ms", "22% Load", "UK Stealth", "51.140.28.74", "vless://gb03@51.140.28.74:443#London-UK-03", Color(0xFF22D3EE)),
             VpnServerItem("fr-01", "Paris - FR #01", "🇫🇷", "26 ms", "19% Load", "France Edge", "163.172.88.14", "vless://fr01@163.172.88.14:443#Paris-FR-01", Color(0xFF38BDF8)),
@@ -253,7 +255,7 @@ fun DaniVpnCyberShieldApp() {
         manualNodes + mappedDefaults
     }
 
-    var selectedServerId by rememberSaveable { mutableStateOf("de-07") }
+    var selectedServerId by rememberSaveable { mutableStateOf("ch-06") }
     val selectedServer: VpnServerItem = remember(allServers, selectedServerId) {
         allServers.firstOrNull { it.id == selectedServerId } ?: allServers.first()
     }
@@ -546,7 +548,7 @@ fun DaniVpnCyberShieldApp() {
                         val updated: List<String> = customConfigs.filterNot { item -> item == target }
                         customConfigs = updated
                         prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
-                        selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: "de-07"
+                        selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: "ch-06"
                     },
                     onDismiss = { showAddConfigDialog = false }
                 )
@@ -748,12 +750,14 @@ private fun DaniConnectMainScreen(
     val s = (seconds % 60).toString().padStart(2, '0')
     val timerText = "$h:$m:$s"
 
-    val infiniteTransition = rememberInfiniteTransition(label = "globe_anim")
+    val infiniteTransition = rememberInfiniteTransition(label = "living_globe_anim")
+
+    // چرخش زنده پیوسته کره زمین و مدارها
     val globePhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isConnecting) 2200 else 7500, easing = LinearEasing),
+            animation = tween(durationMillis = if (isConnecting) 1700 else 5600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "globe_rotation"
@@ -762,11 +766,34 @@ private fun DaniConnectMainScreen(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = LinearEasing),
+            animation = tween(durationMillis = if (isConnecting) 1500 else 2800, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "halo_sweep"
     )
+
+    // ضربان قلب (lub-dub) وقتی وضعیت CONNECTED است
+    val heartbeatScale by infiniteTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = KeyframesSpec(
+                config = KeyframesSpec.KeyframesSpecConfig<Float>().apply {
+                    durationMillis = 1000
+                    1.00f at 0
+                    1.10f at 120 using FastOutSlowInEasing
+                    0.98f at 240 using FastOutSlowInEasing
+                    1.07f at 360 using FastOutSlowInEasing
+                    1.00f at 520 using FastOutSlowInEasing
+                    1.00f at 1000
+                }
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "heartbeat_beat"
+    )
+
+    val activePulseScale = if (isConnected) heartbeatScale else if (isConnecting) 1.03f else 1.0f
 
     val animatedProgress by animateFloatAsState(
         targetValue = progressPercent.coerceIn(0, 100) / 100f,
@@ -837,26 +864,36 @@ private fun DaniConnectMainScreen(
                 }
 
                 Box(
-                    modifier = Modifier.size(234.dp).clip(CircleShape).clickable { onToggleConnect() },
+                    modifier = Modifier.size(240.dp).clip(CircleShape).clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val center = Offset(size.width / 2f, size.height / 2f)
-                        val globeRadius = size.minDimension * 0.44f
+                        val globeRadius = size.minDimension * 0.42f * (if (isConnected) (0.97f + (activePulseScale - 1f) * 0.6f) else 1f)
 
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.25f) else Color(0xFF1E3A8A).copy(alpha = 0.22f), Color.Transparent),
+                                colors = listOf(if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.30f) else Color(0xFF1E3A8A).copy(alpha = 0.24f), Color.Transparent),
                                 center = center,
-                                radius = globeRadius * 1.18f
+                                radius = globeRadius * 1.24f
                             ),
-                            radius = globeRadius * 1.18f,
+                            radius = globeRadius * 1.24f,
                             center = center
                         )
 
+                        // مدار چرخان زنده دور تا دور کره زمین
+                        rotate(degrees = haloAngle * 0.65f, pivot = center) {
+                            drawOval(
+                                brush = Brush.sweepGradient(listOf(cyanAccent.copy(alpha = 0.85f), goldAccent.copy(alpha = 0.75f), Color.Transparent, cyanAccent.copy(alpha = 0.85f))),
+                                topLeft = Offset(center.x - globeRadius * 1.15f, center.y - globeRadius * 0.56f),
+                                size = Size(globeRadius * 2.30f, globeRadius * 1.12f),
+                                style = Stroke(width = 2.2.dp.toPx())
+                            )
+                        }
+
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(Color(0xFF112A4A), Color(0xFF071121), Color(0xFF030711)),
+                                colors = listOf(Color(0xFF133056), Color(0xFF071121), Color(0xFF030711)),
                                 center = Offset(center.x - globeRadius * 0.22f, center.y - globeRadius * 0.22f),
                                 radius = globeRadius * 1.05f
                             ),
@@ -868,7 +905,7 @@ private fun DaniConnectMainScreen(
                             val yOff = center.y + lat * globeRadius
                             val halfWidth = globeRadius * sqrt((1f - lat * lat).coerceAtLeast(0f))
                             drawOval(
-                                color = cyanAccent.copy(alpha = 0.22f),
+                                color = cyanAccent.copy(alpha = 0.25f),
                                 topLeft = Offset(center.x - halfWidth, yOff - globeRadius * 0.08f),
                                 size = Size(halfWidth * 2f, globeRadius * 0.16f),
                                 style = Stroke(width = 1.dp.toPx())
@@ -880,41 +917,33 @@ private fun DaniConnectMainScreen(
                             val lonAngle = phaseShift * 2.0 * PI
                             val xRadius = (globeRadius * cos(lonAngle)).toFloat()
                             drawOval(
-                                color = if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.35f) else Color(0xFF38BDF8).copy(alpha = 0.22f),
+                                color = if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.38f) else Color(0xFF38BDF8).copy(alpha = 0.24f),
                                 topLeft = Offset(center.x - abs(xRadius), center.y - globeRadius),
                                 size = Size((abs(xRadius) * 2f).coerceAtLeast(2f), globeRadius * 2f),
-                                style = Stroke(width = 1.1.dp.toPx())
+                                style = Stroke(width = 1.15.dp.toPx())
                             )
                         }
 
-                        for (nIdx in 0..16) {
-                            val theta = (nIdx * 0.62f) + globePhase * 2f * PI.toFloat()
+                        for (nIdx in 0..18) {
+                            val theta = (nIdx * 0.58f) + globePhase * 2f * PI.toFloat()
                             val phi = (((nIdx * 37) % 100) / 100f - 0.5f) * 1.2f
                             val px = center.x + (globeRadius * 0.84f * cos(phi.toDouble()) * cos(theta.toDouble())).toFloat()
                             val py = center.y + (globeRadius * 0.84f * sin(phi.toDouble())).toFloat()
                             drawCircle(
                                 color = if (nIdx % 3 == 0) goldAccent else cyanAccent,
-                                radius = if (nIdx % 3 == 0) 3.dp.toPx() else 2.2.dp.toPx(),
+                                radius = if (nIdx % 3 == 0) 3.1.dp.toPx() else 2.2.dp.toPx(),
                                 center = Offset(px, py)
                             )
                         }
-
-                        val nodeAngle = (0.42f + globePhase * 0.35f) * 2.0 * PI
-                        val nodePos = Offset(
-                            x = center.x + (globeRadius * 0.68f * cos(nodeAngle)).toFloat(),
-                            y = center.y - globeRadius * 0.38f + (globeRadius * 0.10f * sin(nodeAngle)).toFloat()
-                        )
-                        drawCircle(color = goldAccent.copy(alpha = 0.35f), radius = 12.dp.toPx(), center = nodePos)
-                        drawCircle(color = goldAccent, radius = 4.dp.toPx(), center = nodePos)
 
                         rotate(degrees = haloAngle, pivot = center) {
                             drawArc(
                                 brush = Brush.sweepGradient(listOf(cyanAccent, goldAccent, Color.Transparent, cyanAccent)),
                                 startAngle = 0f,
-                                sweepAngle = 290f,
+                                sweepAngle = 300f,
                                 useCenter = false,
-                                topLeft = Offset(center.x - globeRadius * 0.62f, center.y - globeRadius * 0.62f),
-                                size = Size(globeRadius * 1.24f, globeRadius * 1.24f),
+                                topLeft = Offset(center.x - globeRadius * 0.64f, center.y - globeRadius * 0.64f),
+                                size = Size(globeRadius * 1.28f, globeRadius * 1.28f),
                                 style = Stroke(width = 3.5.dp.toPx())
                             )
                         }
@@ -925,15 +954,25 @@ private fun DaniConnectMainScreen(
                                 startAngle = -90f,
                                 sweepAngle = 360f * animatedProgress,
                                 useCenter = false,
-                                topLeft = Offset(center.x - globeRadius * 0.72f, center.y - globeRadius * 0.72f),
-                                size = Size(globeRadius * 1.44f, globeRadius * 1.44f),
+                                topLeft = Offset(center.x - globeRadius * 0.74f, center.y - globeRadius * 0.74f),
+                                size = Size(globeRadius * 1.48f, globeRadius * 1.48f),
                                 style = Stroke(width = 3.dp.toPx())
                             )
                         }
                     }
 
+                    // دکمه پاور گرد با تپش ضربان‌قلب هنگام اتصال
                     Box(
-                        modifier = Modifier.size(106.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(Color(0xFF172740), Color(0xFF0A1220)))).border(2.dp, Brush.linearGradient(listOf(cyanAccent, goldAccent)), CircleShape),
+                        modifier = Modifier
+                            .size(106.dp)
+                            .scale(activePulseScale)
+                            .clip(CircleShape)
+                            .background(Brush.radialGradient(colors = listOf(Color(0xFF172740), Color(0xFF0A1220))))
+                            .border(
+                                width = if (isConnected) 2.6.dp else 2.dp,
+                                brush = Brush.linearGradient(listOf(cyanAccent, goldAccent)),
+                                shape = CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -952,9 +991,9 @@ private fun DaniConnectMainScreen(
                                 text = when (connectPhase) {
                                     VpnConnectPhase.DISCONNECTED -> "TAP TO CONNECT"
                                     VpnConnectPhase.CONNECTING -> "LINKING..."
-                                    VpnConnectPhase.CONNECTED -> "TAP TO DISCONNECT"
+                                    VpnConnectPhase.CONNECTED -> "PULSE ACTIVE"
                                 },
-                                color = Color(0xFF94A3B8),
+                                color = if (isConnected) goldAccent else Color(0xFF94A3B8),
                                 fontSize = 7.sp
                             )
                         }
