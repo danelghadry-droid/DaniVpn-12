@@ -116,13 +116,16 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            DaniVpnNeonWhiteApp()
+            DaniVpnWantedGlowApp()
         }
     }
 }
@@ -146,19 +149,19 @@ private data class VpnServerItem(
 )
 
 @Composable
-fun DaniVpnNeonWhiteApp() {
+fun DaniVpnWantedGlowApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember(context) {
         context.getSharedPreferences("danivpn_custom_links", Context.MODE_PRIVATE)
     }
 
-    val bgDark = Color(0xFF060B08)
-    val cardDark = Color(0xFF0D1712)
+    val bgDark = Color(0xFF040A07)
+    val cardDark = Color(0xFF0B1510)
     val neonGreen = Color(0xFF00FF66)
-    val softGreen = Color(0xFF5CFF9D)
+    val softGreen = Color(0xFF66FFAA)
     val pureWhite = Color(0xFFFFFFFF)
-    val mutedWhite = Color(0xFFD6E6DC)
+    val mutedWhite = Color(0xFFD2E5DA)
 
     val copyToClipboard: (String) -> Unit = { textToCopy: String ->
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -322,7 +325,7 @@ fun DaniVpnNeonWhiteApp() {
     var activeProtocol by rememberSaveable { mutableStateOf("VLESS") }
 
     val routingModes = remember {
-        listOf("Rule-Based", "Global", "Direct / Bypass LAN", "Ad & Tracker Blocker")
+        listOf("Rule-Based", "Global", "Direct / Bypass LAN", "Ad-Blocker")
     }
     var selectedRoutingMode by rememberSaveable { mutableStateOf("Rule-Based") }
 
@@ -399,7 +402,7 @@ fun DaniVpnNeonWhiteApp() {
         containerColor = bgDark,
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xFF09120E),
+                containerColor = Color(0xFF08100C),
                 contentColor = neonGreen
             ) {
                 val navItems = listOf(
@@ -438,13 +441,13 @@ fun DaniVpnNeonWhiteApp() {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0B1C13), bgDark, Color(0xFF030604))
+                        listOf(Color(0xFF0A1D13), bgDark, Color(0xFF020503))
                     )
                 )
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0, 3 -> DaniConnectMainScreen(
+                0, 3 -> DaniConnectWantedScreen(
                     connectPhase = connectPhase,
                     progressPercent = progressPercent,
                     seconds = seconds,
@@ -712,7 +715,7 @@ private fun DirectShareAndScanDialog(
 }
 
 @Composable
-private fun DaniConnectMainScreen(
+private fun DaniConnectWantedScreen(
     connectPhase: VpnConnectPhase,
     progressPercent: Int,
     seconds: Int,
@@ -760,26 +763,26 @@ private fun DaniConnectMainScreen(
     val s = (seconds % 60).toString().padStart(2, '0')
     val timerText = "$h:$m:$s"
 
-    val infiniteTransition = rememberInfiniteTransition(label = "neon_shield_anim")
+    val infiniteTransition = rememberInfiniteTransition(label = "wanted_glow_anim")
 
-    val circuitFlow by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isConnecting) 1400 else 3400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "circuit_flow"
-    )
-
-    val ringSpin by infiniteTransition.animateFloat(
+    val auraRotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isConnecting) 1500 else 3000, easing = LinearEasing),
+            animation = tween(durationMillis = if (isConnecting) 1600 else 4200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "ring_spin"
+        label = "aura_ring_spin"
+    )
+
+    val wavePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isConnecting) 1500 else 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ambient_wave"
     )
 
     val heartbeatScale by infiniteTransition.animateFloat(
@@ -810,6 +813,10 @@ private fun DaniConnectMainScreen(
         label = "progress_anim"
     )
 
+    val mult = if (radicalSpeedEnabled) 1.0f else 0.55f
+    val dlVal = if (isConnected) String.format(Locale.US, "%.1f", 142.8f * mult) else "0.0"
+    val ulVal = if (isConnected) String.format(Locale.US, "%.1f", 56.4f * mult) else "0.0"
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -829,7 +836,7 @@ private fun DaniConnectMainScreen(
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     HeaderPillButton("Update", Icons.Default.Refresh, pureWhite.copy(alpha = 0.25f), pureWhite, cardDark, onSelectFastestNode)
-                    HeaderPillButton("Paste", Icons.Default.ContentCopy, pureWhite.copy(alpha = 0.25f), pureWhite, cardDark, onOpenAddConfig)
+                    HeaderPillButton("Paste Config", Icons.Default.ContentCopy, pureWhite.copy(alpha = 0.25f), pureWhite, cardDark, onOpenAddConfig)
                     Box(
                         modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(neonGreen.copy(alpha = 0.18f)).border(1.dp, neonGreen, RoundedCornerShape(10.dp)).clickable { onOpenCameraScan() },
                         contentAlignment = Alignment.Center
@@ -848,7 +855,7 @@ private fun DaniConnectMainScreen(
         }
 
         item {
-            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = cardDark,
@@ -861,21 +868,21 @@ private fun DaniConnectMainScreen(
                                 text = when (connectPhase) {
                                     VpnConnectPhase.DISCONNECTED -> "READY TO CONNECT"
                                     VpnConnectPhase.CONNECTING -> "CONNECTING • $progressPercent%"
-                                    VpnConnectPhase.CONNECTED -> "ENCRYPTED • CONNECTED $timerText"
+                                    VpnConnectPhase.CONNECTED -> "ENCRYPTED • CONNECTED • $timerText"
                                 },
                                 color = neonGreen,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 11.sp
                             )
                         }
-                        Text("${selectedServer.flag} ${selectedServer.ipAddress} • ${selectedServer.name}", color = mutedWhite, fontSize = 10.sp)
+                        Text("${selectedServer.name} • ${selectedServer.ipAddress}", color = mutedWhite, fontSize = 10.sp)
                     }
                 }
 
                 Box(
                     modifier = Modifier
-                        .size(width = 270.dp, height = 248.dp)
-                        .clip(RoundedCornerShape(28.dp))
+                        .fillMaxWidth()
+                        .height(258.dp)
                         .clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -884,126 +891,123 @@ private fun DaniConnectMainScreen(
                         val h = size.height
                         val cx = w / 2f
                         val cy = h / 2f
-                        val shieldScale = if (isConnected) (0.98f + (activePulseScale - 1f) * 0.55f) else 1.0f
+                        val coreRadius = size.minDimension * 0.34f * (if (isConnected) (0.98f + (activePulseScale - 1f) * 0.65f) else 1.0f)
 
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(neonGreen.copy(alpha = if (isConnected || isConnecting) 0.28f else 0.16f), Color.Transparent),
+                                colors = listOf(
+                                    neonGreen.copy(alpha = if (isConnected || isConnecting) 0.32f else 0.20f),
+                                    softGreen.copy(alpha = 0.08f),
+                                    Color.Transparent
+                                ),
                                 center = Offset(cx, cy),
-                                radius = w * 0.46f
+                                radius = coreRadius * 1.55f
                             ),
-                            radius = w * 0.46f,
+                            radius = coreRadius * 1.55f,
                             center = Offset(cx, cy)
                         )
 
-                        for (rowIdx in 0..3) {
-                            val yLine = cy - 42.dp.toPx() + rowIdx * 28.dp.toPx()
-                            val leftStart = 12.dp.toPx()
-                            val leftEnd = cx - 72.dp.toPx()
-                            drawLine(
-                                color = neonGreen.copy(alpha = 0.35f),
-                                start = Offset(leftStart, yLine),
-                                end = Offset(leftEnd, yLine),
-                                strokeWidth = 1.4.dp.toPx(),
-                                cap = StrokeCap.Round
+                        for (waveIdx in 0..3) {
+                            val wavePath = Path()
+                            val baseY = cy - 28.dp.toPx() + waveIdx * 18.dp.toPx()
+                            val steps = 28
+                            for (i in 0..steps) {
+                                val frac = i.toFloat() / steps
+                                val x = frac * w
+                                val y = baseY + sin((frac * 6.5f) + wavePhase + waveIdx * 0.8f) * 14.dp.toPx()
+                                if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                            }
+                            drawPath(
+                                path = wavePath,
+                                color = neonGreen.copy(alpha = if (waveIdx % 2 == 0) 0.22f else 0.12f),
+                                style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
                             )
-                            drawCircle(color = pureWhite, radius = 2.4.dp.toPx(), center = Offset(leftStart, yLine))
-
-                            val pulseXLeft = leftStart + ((circuitFlow + rowIdx * 0.23f) % 1f) * (leftEnd - leftStart)
-                            drawCircle(color = neonGreen, radius = 3.2.dp.toPx(), center = Offset(pulseXLeft, yLine))
-
-                            val rightStart = cx + 72.dp.toPx()
-                            val rightEnd = w - 12.dp.toPx()
-                            drawLine(
-                                color = neonGreen.copy(alpha = 0.35f),
-                                start = Offset(rightStart, yLine),
-                                end = Offset(rightEnd, yLine),
-                                strokeWidth = 1.4.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            drawCircle(color = pureWhite, radius = 2.4.dp.toPx(), center = Offset(rightEnd, yLine))
-
-                            val pulseXRight = rightEnd - ((circuitFlow + rowIdx * 0.19f) % 1f) * (rightEnd - rightStart)
-                            drawCircle(color = neonGreen, radius = 3.2.dp.toPx(), center = Offset(pulseXRight, yLine))
                         }
 
-                        val sw = w * 0.34f * shieldScale
-                        val sh = h * 0.44f * shieldScale
-                        val shieldPath = Path().apply {
-                            moveTo(cx, cy - sh)
-                            lineTo(cx + sw, cy - sh * 0.62f)
-                            lineTo(cx + sw * 0.86f, cy + sh * 0.25f)
-                            lineTo(cx, cy + sh)
-                            lineTo(cx - sw * 0.86f, cy + sh * 0.25f)
-                            lineTo(cx - sw, cy - sh * 0.62f)
-                            close()
-                        }
-
-                        val innerSw = sw * 0.83f
-                        val innerSh = sh * 0.83f
-                        val innerShieldPath = Path().apply {
-                            moveTo(cx, cy - innerSh)
-                            lineTo(cx + innerSw, cy - innerSh * 0.62f)
-                            lineTo(cx + innerSw * 0.86f, cy + innerSh * 0.25f)
-                            lineTo(cx, cy + innerSh)
-                            lineTo(cx - innerSw * 0.86f, cy + innerSh * 0.25f)
-                            lineTo(cx - innerSw, cy - innerSh * 0.62f)
-                            close()
-                        }
-
-                        drawPath(
-                            path = shieldPath,
-                            brush = Brush.linearGradient(listOf(neonGreen, pureWhite, neonGreen)),
-                            style = Stroke(width = 3.dp.toPx())
-                        )
-                        drawPath(
-                            path = innerShieldPath,
-                            color = softGreen.copy(alpha = 0.5f),
-                            style = Stroke(width = 1.5.dp.toPx())
-                        )
-
-                        val ringRadius = 56.dp.toPx() * shieldScale
-                        rotate(degrees = ringSpin, pivot = Offset(cx, cy - 4.dp.toPx())) {
+                        rotate(degrees = auraRotation, pivot = Offset(cx, cy)) {
                             drawArc(
-                                brush = Brush.sweepGradient(listOf(neonGreen, pureWhite, Color.Transparent, neonGreen)),
+                                brush = Brush.sweepGradient(listOf(neonGreen, pureWhite, softGreen.copy(alpha = 0.2f), neonGreen)),
                                 startAngle = 0f,
-                                sweepAngle = 290f,
+                                sweepAngle = 300f,
                                 useCenter = false,
-                                topLeft = Offset(cx - ringRadius, cy - 4.dp.toPx() - ringRadius),
-                                size = Size(ringRadius * 2f, ringRadius * 2f),
-                                style = Stroke(width = 3.dp.toPx())
+                                topLeft = Offset(cx - coreRadius, cy - coreRadius),
+                                size = Size(coreRadius * 2f, coreRadius * 2f),
+                                style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+
+                        rotate(degrees = -auraRotation * 0.65f, pivot = Offset(cx, cy)) {
+                            drawArc(
+                                color = softGreen.copy(alpha = 0.55f),
+                                startAngle = 35f,
+                                sweepAngle = 210f,
+                                useCenter = false,
+                                topLeft = Offset(cx - coreRadius * 1.14f, cy - coreRadius * 1.14f),
+                                size = Size(coreRadius * 2.28f, coreRadius * 2.28f),
+                                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+
+                        for (dotIdx in 0..9) {
+                            val ang = (dotIdx * 0.628f) + (auraRotation * PI / 180.0)
+                            val dist = coreRadius * (1.06f + (dotIdx % 3) * 0.06f)
+                            val dx = cx + (dist * cos(ang)).toFloat()
+                            val dy = cy + (dist * sin(ang)).toFloat()
+                            drawCircle(
+                                color = if (dotIdx % 2 == 0) neonGreen else pureWhite,
+                                radius = if (dotIdx % 3 == 0) 2.8.dp.toPx() else 1.9.dp.toPx(),
+                                center = Offset(dx, dy)
                             )
                         }
 
                         if (isConnecting) {
-                            val progRadius = 64.dp.toPx()
+                            val progRadius = coreRadius * 1.24f
                             drawArc(
                                 color = pureWhite,
                                 startAngle = -90f,
                                 sweepAngle = 360f * animatedProgress,
                                 useCenter = false,
-                                topLeft = Offset(cx - progRadius, cy - 4.dp.toPx() - progRadius),
+                                topLeft = Offset(cx - progRadius, cy - progRadius),
                                 size = Size(progRadius * 2f, progRadius * 2f),
-                                style = Stroke(width = 3.dp.toPx())
+                                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
                     }
 
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 6.dp, top = 12.dp)
+                    ) {
+                        Text("PING:", color = mutedWhite, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(selectedServer.ping, color = neonGreen, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 6.dp, top = 12.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text("SPEED:", color = mutedWhite, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("$dlVal Mbps", color = pureWhite, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+
                     Box(
                         modifier = Modifier
-                            .size(100.dp)
+                            .size(110.dp)
                             .scale(activePulseScale)
                             .clip(CircleShape)
-                            .background(Brush.radialGradient(colors = listOf(Color(0xFF142A1E), Color(0xFF07110C))))
+                            .background(Brush.radialGradient(colors = listOf(Color(0xFF153021), Color(0xFF060E09))))
                             .border(
-                                width = if (isConnected) 2.6.dp else 2.dp,
+                                width = if (isConnected) 2.8.dp else 2.2.dp,
                                 brush = Brush.linearGradient(listOf(neonGreen, pureWhite)),
                                 shape = CircleShape
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Icon(Icons.Default.PowerSettingsNew, contentDescription = "Power", tint = neonGreen, modifier = Modifier.size(26.dp))
+                            Icon(Icons.Default.PowerSettingsNew, contentDescription = "Power", tint = neonGreen, modifier = Modifier.size(28.dp))
                             Text(
                                 text = when (connectPhase) {
                                     VpnConnectPhase.DISCONNECTED -> "CONNECT"
@@ -1025,16 +1029,32 @@ private fun DaniConnectMainScreen(
                             )
                         }
                     }
-                }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(selectedServer.flag, fontSize = 15.sp)
                     Text(
                         text = if (isConnected) timerText else if (isConnecting) "$progressPercent%" else "00:00:00",
-                        color = pureWhite,
+                        color = neonGreen,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
+                        fontSize = 17.sp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp)
                     )
+
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 6.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (isConnected) neonGreen else mutedWhite.copy(alpha = 0.5f))
+                        )
+                        Text("ENCRYPTED", color = mutedWhite, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -1066,8 +1086,14 @@ private fun DaniConnectMainScreen(
                         Text(selectedServer.name, color = pureWhite, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(selectedServer.load, color = softGreen, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                        Text(selectedServer.ping, color = neonGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(selectedServer.load.substringBefore(" "), color = pureWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Server Load", color = mutedWhite, fontSize = 9.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(selectedServer.ping, color = neonGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Ping", color = mutedWhite, fontSize = 9.sp)
+                        }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = pureWhite)
                     }
                 }
@@ -1077,17 +1103,13 @@ private fun DaniConnectMainScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.Bolt, contentDescription = null, tint = neonGreen, modifier = Modifier.size(15.dp))
-                        Text(if (isTestingNodes) "TESTING NODES..." else "AUTO-SELECT FASTEST NODE", color = pureWhite, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                        Text(if (isTestingNodes) "TESTING NODES..." else "AUTO-SELECT FASTEST NODE", color = neonGreen, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
                     }
                 }
             }
         }
 
         item {
-            val mult = if (radicalSpeedEnabled) 1.0f else 0.55f
-            val dlVal = if (isConnected) String.format(Locale.US, "%.1f", 142.8f * mult) else "0.0"
-            val ulVal = if (isConnected) String.format(Locale.US, "%.1f", 56.4f * mult) else "0.0"
-
             Column(
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(cardDark).border(1.dp, pureWhite.copy(alpha = 0.16f), RoundedCornerShape(14.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
