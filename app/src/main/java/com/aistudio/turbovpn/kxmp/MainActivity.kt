@@ -45,7 +45,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.CheckCircle
@@ -117,8 +116,6 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
@@ -771,7 +768,6 @@ private fun DaniConnectMainScreen(
         label = "ring_rotation"
     )
 
-    // ضربان قلب زنده وقتی اتصال برقرار است
     val heartbeatScale by infiniteTransition.animateFloat(
         initialValue = 1.0f,
         targetValue = 1.0f,
@@ -862,7 +858,6 @@ private fun DaniConnectMainScreen(
                     }
                 }
 
-                // سپر سایبری متحرک با خطوط مدار الکترونیکی زنده + دکمه پاور گرد وسط
                 Box(
                     modifier = Modifier
                         .size(width = 270.dp, height = 248.dp)
@@ -877,7 +872,6 @@ private fun DaniConnectMainScreen(
                         val cy = h / 2f
                         val shieldScale = if (isConnected) (0.98f + (activePulseScale - 1f) * 0.55f) else 1.0f
 
-                        // هاله پشت سپر
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
@@ -891,7 +885,6 @@ private fun DaniConnectMainScreen(
                             center = Offset(cx, cy)
                         )
 
-                        // خطوط مدار الکترونیکی چپ و راست با نقطه‌های متحرک
                         for (rowIdx in 0..3) {
                             val yLine = cy - 42.dp.toPx() + rowIdx * 28.dp.toPx()
                             val leftStart = 12.dp.toPx()
@@ -923,7 +916,6 @@ private fun DaniConnectMainScreen(
                             drawCircle(color = cyanAccent, radius = 3.2.dp.toPx(), center = Offset(pulseXRight, yLine))
                         }
 
-                        // شکل سپر سایبری بیرونی و داخلی
                         val sw = w * 0.34f * shieldScale
                         val sh = h * 0.44f * shieldScale
                         val shieldPath = Path().apply {
@@ -950,9 +942,7 @@ private fun DaniConnectMainScreen(
 
                         drawPath(
                             path = shieldPath,
-                            brush = Brush.linearGradient(
-                                listOf(cyanAccent, goldAccent, cyanAccent)
-                            ),
+                            brush = Brush.linearGradient(listOf(cyanAccent, goldAccent, cyanAccent)),
                             style = Stroke(width = 3.dp.toPx())
                         )
                         drawPath(
@@ -961,13 +951,10 @@ private fun DaniConnectMainScreen(
                             style = Stroke(width = 1.5.dp.toPx())
                         )
 
-                        // حلقه چرخان اطراف دکمه پاور وسط سپر
                         val ringRadius = 56.dp.toPx() * shieldScale
                         rotate(degrees = ringSpin, pivot = Offset(cx, cy - 4.dp.toPx())) {
                             drawArc(
-                                brush = Brush.sweepGradient(
-                                    listOf(cyanAccent, goldAccent, Color.Transparent, cyanAccent)
-                                ),
+                                brush = Brush.sweepGradient(listOf(cyanAccent, goldAccent, Color.Transparent, cyanAccent)),
                                 startAngle = 0f,
                                 sweepAngle = 290f,
                                 useCenter = false,
@@ -991,7 +978,6 @@ private fun DaniConnectMainScreen(
                         }
                     }
 
-                    // دکمه پاور گرد وسط سپر با ضربان قلب
                     Box(
                         modifier = Modifier
                             .size(100.dp)
