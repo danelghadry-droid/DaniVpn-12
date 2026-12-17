@@ -1,7 +1,10 @@
 package com.aistudio.turbovpn.kxmp
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -38,6 +41,7 @@ import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Hub
@@ -142,6 +146,14 @@ fun DaniVpnCyberShieldApp() {
     val scope = rememberCoroutineScope()
     val prefs = remember(context) {
         context.getSharedPreferences("danivpn_custom_links", Context.MODE_PRIVATE)
+    }
+
+    val copyToClipboard: (String, String) -> Unit = { textToCopy: String, label: String ->
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, textToCopy))
+            Toast.makeText(context, "کپی شد", Toast.LENGTH_SHORT).show()
+        }
     }
 
     val themePresets: List<AppThemePreset> = remember {
@@ -456,6 +468,9 @@ fun DaniVpnCyberShieldApp() {
                             }
                         }
                         showAddConfigDialog = false
+                    },
+                    onCopyConfig = { cfgText: String ->
+                        copyToClipboard(cfgText, "VPN Config")
                     },
                     onDeleteConfig = { target: String ->
                         val updated: List<String> = customConfigs.filterNot { item -> item == target }
@@ -1208,6 +1223,7 @@ private fun AddCustomConfigDialog(
     cardDark: Color,
     neonCyan: Color,
     onSaveConfig: (String) -> Unit,
+    onCopyConfig: (String) -> Unit,
     onDeleteConfig: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1270,6 +1286,17 @@ private fun AddCustomConfigDialog(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
+                            IconButton(
+                                onClick = { onCopyConfig(cfg) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.ContentCopy,
+                                    contentDescription = "Copy",
+                                    tint = neonCyan,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                             IconButton(
                                 onClick = { onDeleteConfig(cfg) },
                                 modifier = Modifier.size(28.dp)
