@@ -21,7 +21,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,7 +94,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -104,9 +102,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,6 +113,11 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
@@ -269,12 +270,10 @@ fun DaniVpnCyberShieldApp() {
             }
             selectedTab = 0
             connectPhase = VpnConnectPhase.CONNECTING
-            showAddConfigDialog = false
             Toast.makeText(context, "بارکد با موفقیت ثبت و متصل شد", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // لانچر اسکنر واقعی دوربین ZXing
     val qrScannerLauncher = rememberLauncherForActivityResult(contract = ScanContract()) { result ->
         val contents = result.contents
         if (!contents.isNullOrBlank()) {
@@ -284,7 +283,6 @@ fun DaniVpnCyberShieldApp() {
         }
     }
 
-    // لانچر درخواست مجوز دوربین
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -448,7 +446,7 @@ fun DaniVpnCyberShieldApp() {
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0, 3 -> AuraConnectMainScreen(
+                0, 3 -> DaniConnectMainScreen(
                     connectPhase = connectPhase,
                     progressPercent = progressPercent,
                     seconds = seconds,
@@ -590,10 +588,7 @@ private fun DirectShareAndScanDialog(
         onDismissRequest = onDismiss,
         containerColor = cardDark,
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = cyanAccent)
                 Text("اسکن دوربین و اشتراک کد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
@@ -603,10 +598,7 @@ private fun DirectShareAndScanDialog(
                 Button(
                     onClick = onOpenCameraScan,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = cyanAccent,
-                        contentColor = Color(0xFF050811)
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = cyanAccent, contentColor = Color(0xFF050811))
                 ) {
                     Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -614,34 +606,15 @@ private fun DirectShareAndScanDialog(
                 }
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(goldAccent.copy(alpha = 0.08f))
-                        .border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .padding(10.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(goldAccent.copy(alpha = 0.08f)).border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "کد اشتراک مستقیم این سرور:",
-                        color = goldAccent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp
-                    )
-                    Text(
-                        text = activeServerCode,
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Text("کد اشتراک مستقیم این سرور:", color = goldAccent, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    Text(activeServerCode, color = Color.White, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Button(
                         onClick = { onCopyMyShareCode(activeServerCode) },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = goldAccent.copy(alpha = 0.22f),
-                            contentColor = goldAccent
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = goldAccent.copy(alpha = 0.22f), contentColor = goldAccent)
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
@@ -674,10 +647,7 @@ private fun DirectShareAndScanDialog(
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                            contentColor = Color.White
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.08f), contentColor = Color.White)
                     ) {
                         Text("کلیپ‌بورد", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
@@ -685,10 +655,7 @@ private fun DirectShareAndScanDialog(
                     Button(
                         onClick = { onConnectDirectCode(inputText) },
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = cyanAccent,
-                            contentColor = Color(0xFF050811)
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = cyanAccent, contentColor = Color(0xFF050811))
                     ) {
                         Text("ثبت و اتصال", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                     }
@@ -698,11 +665,7 @@ private fun DirectShareAndScanDialog(
                     Text("کدهای ذخیره‌شده (${savedConfigs.size}):", color = cyanAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     savedConfigs.forEach { cfg ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.05f))
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 8.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -712,9 +675,7 @@ private fun DirectShareAndScanDialog(
                                 fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onConnectDirectCode(cfg) }
+                                modifier = Modifier.weight(1f).clickable { onConnectDirectCode(cfg) }
                             )
                             IconButton(onClick = { onCopyConfig(cfg) }, modifier = Modifier.size(28.dp)) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = cyanAccent, modifier = Modifier.size(15.dp))
@@ -728,10 +689,7 @@ private fun DirectShareAndScanDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onSaveConfig(inputText) },
-                colors = ButtonDefaults.buttonColors(containerColor = cyanAccent.copy(alpha = 0.25f), contentColor = cyanAccent)
-            ) {
+            Button(onClick = { onSaveConfig(inputText) }, colors = ButtonDefaults.buttonColors(containerColor = cyanAccent.copy(alpha = 0.25f), contentColor = cyanAccent)) {
                 Text("ذخیره", fontWeight = FontWeight.Bold)
             }
         },
@@ -744,7 +702,7 @@ private fun DirectShareAndScanDialog(
 }
 
 @Composable
-private fun AuraConnectMainScreen(
+private fun DaniConnectMainScreen(
     connectPhase: VpnConnectPhase,
     progressPercent: Int,
     seconds: Int,
@@ -791,23 +749,23 @@ private fun AuraConnectMainScreen(
     val timerText = "$h:$m:$s"
 
     val infiniteTransition = rememberInfiniteTransition(label = "globe_anim")
+    val globePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isConnecting) 2200 else 7500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "globe_rotation"
+    )
     val haloAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isConnecting) 1800 else 3600, easing = LinearEasing),
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "halo_sweep"
-    )
-    val globeSlowSpin by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isConnecting) 9000 else 28000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "globe_img_spin"
     )
 
     val animatedProgress by animateFloatAsState(
@@ -817,57 +775,34 @@ private fun AuraConnectMainScreen(
     )
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 14.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(top = 10.dp, bottom = 18.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(goldAccent.copy(alpha = 0.14f))
-                            .border(1.dp, goldAccent.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(goldAccent.copy(alpha = 0.14f)).border(1.dp, goldAccent.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.Shield, contentDescription = null, tint = goldAccent, modifier = Modifier.size(18.dp))
                     }
-                    Text("AURA VPN", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    Text("DANIVPN", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     HeaderPillButton("Update", Icons.Default.Refresh, Color.White.copy(alpha = 0.16f), Color(0xFFCBD5E1), onSelectFastestNode)
                     HeaderPillButton("Paste", Icons.Default.ContentCopy, Color.White.copy(alpha = 0.16f), Color(0xFFCBD5E1), onOpenAddConfig)
                     Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(cyanAccent.copy(alpha = 0.16f))
-                            .border(1.dp, cyanAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                            .clickable { onOpenCameraScan() },
+                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(cyanAccent.copy(alpha = 0.16f)).border(1.dp, cyanAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp)).clickable { onOpenCameraScan() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = cyanAccent, modifier = Modifier.size(16.dp))
                     }
                     HeaderPillButton("Test", Icons.Default.Bolt, goldAccent.copy(alpha = 0.65f), goldAccent, onOpenSpeedTest)
                     Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(goldAccent.copy(alpha = 0.14f))
-                            .border(1.dp, goldAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                            .clickable { Toast.makeText(context, "VIP Shield Active", Toast.LENGTH_SHORT).show() },
+                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(goldAccent.copy(alpha = 0.14f)).border(1.dp, goldAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp)).clickable { Toast.makeText(context, "VIP Shield Active", Toast.LENGTH_SHORT).show() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.WorkspacePremium, contentDescription = null, tint = goldAccent, modifier = Modifier.size(16.dp))
@@ -877,20 +812,13 @@ private fun AuraConnectMainScreen(
         }
 
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = cardDark.copy(alpha = 0.92f),
                     border = BorderStroke(1.dp, if (isConnected) cyanAccent.copy(alpha = 0.65f) else goldAccent.copy(alpha = 0.55f))
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Lock, contentDescription = null, tint = if (isConnected) cyanAccent else goldAccent, modifier = Modifier.size(13.dp))
                             Text(
@@ -908,60 +836,104 @@ private fun AuraConnectMainScreen(
                     }
                 }
 
-                // کره زمین دقیق از فایل تصویری res/drawable/bg_globe.jpg + حلقه نورانی چرخان + دکمه پاور گرد
                 Box(
-                    modifier = Modifier
-                        .size(240.dp)
-                        .clip(CircleShape)
-                        .clickable { onToggleConnect() },
+                    modifier = Modifier.size(234.dp).clip(CircleShape).clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.bg_globe),
-                        contentDescription = "World Globe",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .rotate(if (isConnected || isConnecting) globeSlowSpin else 0f)
-                    )
-
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val center = Offset(size.width / 2f, size.height / 2f)
-                        val ringRadius = size.minDimension * 0.29f
+                        val globeRadius = size.minDimension * 0.44f
+
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.25f) else Color(0xFF1E3A8A).copy(alpha = 0.22f), Color.Transparent),
+                                center = center,
+                                radius = globeRadius * 1.18f
+                            ),
+                            radius = globeRadius * 1.18f,
+                            center = center
+                        )
+
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFF112A4A), Color(0xFF071121), Color(0xFF030711)),
+                                center = Offset(center.x - globeRadius * 0.22f, center.y - globeRadius * 0.22f),
+                                radius = globeRadius * 1.05f
+                            ),
+                            radius = globeRadius,
+                            center = center
+                        )
+
+                        listOf(-0.6f, -0.3f, 0f, 0.3f, 0.6f).forEach { lat ->
+                            val yOff = center.y + lat * globeRadius
+                            val halfWidth = globeRadius * sqrt((1f - lat * lat).coerceAtLeast(0f))
+                            drawOval(
+                                color = cyanAccent.copy(alpha = 0.22f),
+                                topLeft = Offset(center.x - halfWidth, yOff - globeRadius * 0.08f),
+                                size = Size(halfWidth * 2f, globeRadius * 0.16f),
+                                style = Stroke(width = 1.dp.toPx())
+                            )
+                        }
+
+                        for (mIdx in 0..5) {
+                            val phaseShift = ((mIdx / 6f) + globePhase) % 1f
+                            val lonAngle = phaseShift * 2.0 * PI
+                            val xRadius = (globeRadius * cos(lonAngle)).toFloat()
+                            drawOval(
+                                color = if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.35f) else Color(0xFF38BDF8).copy(alpha = 0.22f),
+                                topLeft = Offset(center.x - abs(xRadius), center.y - globeRadius),
+                                size = Size((abs(xRadius) * 2f).coerceAtLeast(2f), globeRadius * 2f),
+                                style = Stroke(width = 1.1.dp.toPx())
+                            )
+                        }
+
+                        for (nIdx in 0..16) {
+                            val theta = (nIdx * 0.62f) + globePhase * 2f * PI.toFloat()
+                            val phi = (((nIdx * 37) % 100) / 100f - 0.5f) * 1.2f
+                            val px = center.x + (globeRadius * 0.84f * cos(phi.toDouble()) * cos(theta.toDouble())).toFloat()
+                            val py = center.y + (globeRadius * 0.84f * sin(phi.toDouble())).toFloat()
+                            drawCircle(
+                                color = if (nIdx % 3 == 0) goldAccent else cyanAccent,
+                                radius = if (nIdx % 3 == 0) 3.dp.toPx() else 2.2.dp.toPx(),
+                                center = Offset(px, py)
+                            )
+                        }
+
+                        val nodeAngle = (0.42f + globePhase * 0.35f) * 2.0 * PI
+                        val nodePos = Offset(
+                            x = center.x + (globeRadius * 0.68f * cos(nodeAngle)).toFloat(),
+                            y = center.y - globeRadius * 0.38f + (globeRadius * 0.10f * sin(nodeAngle)).toFloat()
+                        )
+                        drawCircle(color = goldAccent.copy(alpha = 0.35f), radius = 12.dp.toPx(), center = nodePos)
+                        drawCircle(color = goldAccent, radius = 4.dp.toPx(), center = nodePos)
 
                         rotate(degrees = haloAngle, pivot = center) {
                             drawArc(
                                 brush = Brush.sweepGradient(listOf(cyanAccent, goldAccent, Color.Transparent, cyanAccent)),
                                 startAngle = 0f,
-                                sweepAngle = 300f,
+                                sweepAngle = 290f,
                                 useCenter = false,
-                                topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
-                                size = Size(ringRadius * 2f, ringRadius * 2f),
+                                topLeft = Offset(center.x - globeRadius * 0.62f, center.y - globeRadius * 0.62f),
+                                size = Size(globeRadius * 1.24f, globeRadius * 1.24f),
                                 style = Stroke(width = 3.5.dp.toPx())
                             )
                         }
 
                         if (isConnecting) {
-                            val progRadius = size.minDimension * 0.34f
                             drawArc(
                                 color = goldAccent,
                                 startAngle = -90f,
                                 sweepAngle = 360f * animatedProgress,
                                 useCenter = false,
-                                topLeft = Offset(center.x - progRadius, center.y - progRadius),
-                                size = Size(progRadius * 2f, progRadius * 2f),
+                                topLeft = Offset(center.x - globeRadius * 0.72f, center.y - globeRadius * 0.72f),
+                                size = Size(globeRadius * 1.44f, globeRadius * 1.44f),
                                 style = Stroke(width = 3.dp.toPx())
                             )
                         }
                     }
 
                     Box(
-                        modifier = Modifier
-                            .size(106.dp)
-                            .clip(CircleShape)
-                            .background(Brush.radialGradient(colors = listOf(Color(0xE6172740), Color(0xF20A1220))))
-                            .border(2.dp, Brush.linearGradient(listOf(cyanAccent, goldAccent)), CircleShape),
+                        modifier = Modifier.size(106.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(Color(0xFF172740), Color(0xFF0A1220)))).border(2.dp, Brush.linearGradient(listOf(cyanAccent, goldAccent)), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
