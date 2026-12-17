@@ -8,7 +8,12 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -36,7 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
@@ -45,17 +50,16 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +74,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,13 +89,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +105,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
@@ -113,7 +121,6 @@ class MainActivity : ComponentActivity() {
 
 private enum class VpnConnectPhase {
     DISCONNECTED,
-    ANALYZING,
     CONNECTING,
     CONNECTED
 }
@@ -125,15 +132,9 @@ private data class VpnServerItem(
     val ping: String,
     val load: String,
     val tag: String,
+    val ipAddress: String,
     val sparkColor: Color,
     val isCustom: Boolean = false
-)
-
-private data class AppThemePreset(
-    val id: String,
-    val title: String,
-    val primary: Color,
-    val secondary: Color
 )
 
 @Composable
@@ -144,42 +145,20 @@ fun DaniVpnCyberShieldApp() {
         context.getSharedPreferences("danivpn_custom_links", Context.MODE_PRIVATE)
     }
 
-    val copyToClipboard: (String, String) -> Unit = { textToCopy: String, label: String ->
+    val copyToClipboard: (String) -> Unit = { textToCopy: String ->
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText(label, textToCopy))
+            clipboard.setPrimaryClip(ClipData.newPlainText("DaniVPN", textToCopy))
             Toast.makeText(context, "کپی شد", Toast.LENGTH_SHORT).show()
         }
-    }
-
-    val themePresets: List<AppThemePreset> = remember {
-        listOf(
-            AppThemePreset("cobalt", "Midnight Cobalt • کبالت", Color(0xFF22D3EE), Color(0xFF818CF8)),
-            AppThemePreset("gold", "Obsidian Gold • طلایی", Color(0xFFFBBF24), Color(0xFF38BDF8)),
-            AppThemePreset("emerald", "Titanium Emerald • زمردی", Color(0xFF10B981), Color(0xFF22D3EE)),
-            AppThemePreset("crimson", "Crimson Carbon • یاقوتی", Color(0xFFFB7185), Color(0xFFC084FC))
-        )
-    }
-    var selectedThemeId by rememberSaveable {
-        mutableStateOf(prefs.getString("selected_theme_id", "cobalt") ?: "cobalt")
-    }
-    val activeTheme: AppThemePreset = remember(themePresets, selectedThemeId) {
-        themePresets.firstOrNull { it.id == selectedThemeId } ?: themePresets.first()
-    }
-
-    val onChangeTheme: (String) -> Unit = { newThemeId: String ->
-        selectedThemeId = newThemeId
-        prefs.edit().putString("selected_theme_id", newThemeId).apply()
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var connectPhase by remember { mutableStateOf(VpnConnectPhase.DISCONNECTED) }
     var progressPercent by rememberSaveable { mutableIntStateOf(0) }
     var seconds by rememberSaveable { mutableIntStateOf(0) }
-    var selectedProtocol by rememberSaveable { mutableStateOf("WireGuard (AI Opt)") }
 
     var showSpeedTestSheet by remember { mutableStateOf(false) }
-    var showThemeSoundSheet by remember { mutableStateOf(false) }
     var showAddConfigDialog by remember { mutableStateOf(false) }
     var isTestingNodes by remember { mutableStateOf(false) }
 
@@ -193,12 +172,11 @@ fun DaniVpnCyberShieldApp() {
 
     val defaultServers: List<VpnServerItem> = remember {
         listOf(
-            VpnServerItem("de-07", "Frankfurt, DE - Node #07", "🇩🇪", "12ms", "18% load", "Recommended AI", Color(0xFF10B981)),
-            VpnServerItem("ch-01", "Zurich, CH - Swiss Vault", "🇨🇭", "18ms", "12% load", "Ultra Secure", Color(0xFF10B981)),
-            VpnServerItem("nl-02", "Amsterdam, NL - Core Node", "🇳🇱", "22ms", "25% load", "P2P Optimized", Color(0xFF38BDF8)),
-            VpnServerItem("jp-04", "Tokyo, JP - Cyber Hub", "🇯🇵", "78ms", "31% load", "Low-Jitter Gaming", Color(0xFFF59E0B)),
-            VpnServerItem("us-01", "New York, US - Star Node", "🇺🇸", "65ms", "28% load", "4K Streaming", Color(0xFFF59E0B)),
-            VpnServerItem("sg-03", "Singapore - Node #03", "🇸🇬", "88ms", "22% load", "Fast Route", Color(0xFFEF4444))
+            VpnServerItem("ch-06", "Zürich - CH #06", "🇨🇭", "14 ms", "28% Load", "Swiss Node", "142.250.190.46", Color(0xFF22D3EE)),
+            VpnServerItem("de-07", "Frankfurt - DE #07", "🇩🇪", "19 ms", "18% Load", "Recommended AI", "185.112.44.88", Color(0xFF10B981)),
+            VpnServerItem("nl-02", "Amsterdam - NL #02", "🇳🇱", "24 ms", "25% Load", "P2P Optimized", "194.126.18.12", Color(0xFF38BDF8)),
+            VpnServerItem("us-01", "New York - US #01", "🇺🇸", "68 ms", "28% Load", "4K Streaming", "104.21.55.19", Color(0xFFFBBF24)),
+            VpnServerItem("jp-04", "Tokyo - JP #04", "🇯🇵", "82 ms", "31% Load", "Low-Jitter", "172.67.140.91", Color(0xFFFBBF24))
         )
     }
 
@@ -217,12 +195,12 @@ fun DaniVpnCyberShieldApp() {
                 ""
             }
             val titlePart: String = if (rawTitle.isEmpty()) {
-                "$schemeStr Server #${index + 1}"
+                "$schemeStr Node #${index + 1}"
             } else {
                 rawTitle
             }
             val nodeId: String = "custom_$index"
-            val nodePing: String = pingOverrides[nodeId] ?: "24ms"
+            val nodePing: String = pingOverrides[nodeId] ?: "24 ms"
             VpnServerItem(
                 id = nodeId,
                 name = titlePart,
@@ -230,6 +208,7 @@ fun DaniVpnCyberShieldApp() {
                 ping = nodePing,
                 load = "Custom",
                 tag = schemeStr,
+                ipAddress = "10.66.0.${10 + index}",
                 sparkColor = Color(0xFF22D3EE),
                 isCustom = true
             )
@@ -238,30 +217,28 @@ fun DaniVpnCyberShieldApp() {
             val overrideVal: String? = pingOverrides[item.id]
             if (overrideVal != null) item.copy(ping = overrideVal) else item
         }
-        (manualNodes + mappedDefaults).sortedBy { item ->
-            item.ping.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 999
-        }
+        manualNodes + mappedDefaults
     }
 
-    var selectedServerId by rememberSaveable { mutableStateOf("de-07") }
+    var selectedServerId by rememberSaveable { mutableStateOf("ch-06") }
     val selectedServer: VpnServerItem = remember(allServers, selectedServerId) {
         allServers.firstOrNull { it.id == selectedServerId } ?: allServers.first()
     }
 
-    val quickProtocols: List<String> = remember {
+    val protocols = remember {
         listOf("VLESS", "Reality", "XHTTP", "Trojan", "WireGuard", "Hysteria2", "TUIC")
     }
-    var activeQuickProtocol by rememberSaveable { mutableStateOf("VLESS") }
-    var radicalSpeedEnabled by rememberSaveable { mutableStateOf(true) }
+    var activeProtocol by rememberSaveable { mutableStateOf("VLESS") }
 
-    val routingModes: List<String> = remember {
-        listOf("Rule-Based", "Global", "Bypass LAN", "Ad-Block")
+    val routingModes = remember {
+        listOf("Rule-Based", "Global", "Direct / Bypass LAN", "Ad & Tracker Blocker")
     }
     var selectedRoutingMode by rememberSaveable { mutableStateOf("Rule-Based") }
 
     var splitTunnelingEnabled by rememberSaveable { mutableStateOf(true) }
     var killSwitchEnabled by rememberSaveable { mutableStateOf(true) }
     var antiDpiEnabled by rememberSaveable { mutableStateOf(true) }
+    var radicalSpeedEnabled by rememberSaveable { mutableStateOf(true) }
     var customDnsEnabled by rememberSaveable { mutableStateOf(true) }
     var ipv6Enabled by rememberSaveable { mutableStateOf(true) }
 
@@ -276,23 +253,13 @@ fun DaniVpnCyberShieldApp() {
                 progressPercent = 0
                 seconds = 0
             }
-            VpnConnectPhase.ANALYZING -> {
-                progressPercent = 5
-                while (connectPhase == VpnConnectPhase.ANALYZING && progressPercent < 45) {
-                    delay(80L)
-                    progressPercent = (progressPercent + 8).coerceAtMost(45)
-                }
-                if (connectPhase == VpnConnectPhase.ANALYZING) {
-                    connectPhase = VpnConnectPhase.CONNECTING
-                }
-            }
             VpnConnectPhase.CONNECTING -> {
-                while (connectPhase == VpnConnectPhase.CONNECTING && progressPercent < 96) {
-                    delay(90L)
-                    progressPercent = (progressPercent + 9).coerceAtMost(96)
+                progressPercent = 2
+                while (connectPhase == VpnConnectPhase.CONNECTING && progressPercent < 100) {
+                    delay(75L)
+                    progressPercent = (progressPercent + 6).coerceAtMost(100)
                 }
                 if (connectPhase == VpnConnectPhase.CONNECTING) {
-                    progressPercent = 100
                     connectPhase = VpnConnectPhase.CONNECTED
                 }
             }
@@ -308,8 +275,7 @@ fun DaniVpnCyberShieldApp() {
 
     val onToggleConnect: () -> Unit = {
         connectPhase = when (connectPhase) {
-            VpnConnectPhase.DISCONNECTED -> VpnConnectPhase.ANALYZING
-            VpnConnectPhase.ANALYZING,
+            VpnConnectPhase.DISCONNECTED -> VpnConnectPhase.CONNECTING
             VpnConnectPhase.CONNECTING,
             VpnConnectPhase.CONNECTED -> VpnConnectPhase.DISCONNECTED
         }
@@ -321,8 +287,8 @@ fun DaniVpnCyberShieldApp() {
                 isTestingNodes = true
                 delay(350L)
                 val measured: Map<String, String> = allServers.mapIndexed { idx, node ->
-                    val msVal = 10 + idx * 7 + Random.nextInt(1, 6)
-                    node.id to "${msVal}ms"
+                    val msVal = 11 + idx * 7 + Random.nextInt(1, 5)
+                    node.id to "$msVal ms"
                 }.toMap()
                 pingOverridesMap.value = pingOverridesMap.value + measured
                 val fastest = allServers.minByOrNull { node ->
@@ -333,40 +299,48 @@ fun DaniVpnCyberShieldApp() {
                     selectedServerId = fastest.id
                 }
                 isTestingNodes = false
+                Toast.makeText(context, "سریع‌ترین سرور انتخاب شد", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    val bgDark = Color(0xFF040811)
-    val cardDark = Color(0xFF0B1628)
-    val neonCyan = activeTheme.primary
-    val neonPurple = activeTheme.secondary
+    val bgDark = Color(0xFF050811)
+    val cardDark = Color(0xFF0C1322)
+    val cyanAccent = Color(0xFF22D3EE)
+    val goldAccent = Color(0xFFFBBF24)
 
     Scaffold(
         containerColor = bgDark,
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xFF060C18),
-                contentColor = neonCyan
+                containerColor = Color(0xFF080E1B),
+                contentColor = cyanAccent
             ) {
                 val navItems = listOf(
-                    Triple(0, "Quantum Core", Icons.Default.Sensors),
-                    Triple(1, "Global Net", Icons.Default.Public),
-                    Triple(2, "Multi-Hop", Icons.Default.Hub),
-                    Triple(3, "Security Hub", Icons.Default.Security)
+                    Triple(0, "Connect", Icons.Default.Shield),
+                    Triple(1, "Profiles", Icons.Default.Layers),
+                    Triple(2, "Rules", Icons.Default.Hub),
+                    Triple(3, "Speedtest", Icons.Default.Speed),
+                    Triple(4, "Settings", Icons.Default.Settings)
                 )
                 navItems.forEach { (index, label, icon) ->
                     NavigationBarItem(
                         selected = selectedTab == index,
-                        onClick = { selectedTab = index },
+                        onClick = {
+                            if (index == 3) {
+                                showSpeedTestSheet = true
+                            } else {
+                                selectedTab = index
+                            }
+                        },
                         icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label, fontSize = 10.sp) },
+                        label = { Text(label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = neonCyan,
-                            selectedTextColor = neonCyan,
+                            selectedIconColor = cyanAccent,
+                            selectedTextColor = cyanAccent,
                             unselectedIconColor = Color(0xFF64748B),
                             unselectedTextColor = Color(0xFF64748B),
-                            indicatorColor = neonCyan.copy(alpha = 0.15f)
+                            indicatorColor = cyanAccent.copy(alpha = 0.14f)
                         )
                     )
                 }
@@ -378,28 +352,25 @@ fun DaniVpnCyberShieldApp() {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0D2242), bgDark, Color(0xFF03050A))
+                        listOf(Color(0xFF091426), bgDark, Color(0xFF03050A))
                     )
                 )
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0 -> QuantumCoreScreen(
+                0, 3 -> AuraConnectMainScreen(
                     connectPhase = connectPhase,
                     progressPercent = progressPercent,
-                    onToggleConnect = onToggleConnect,
                     seconds = seconds,
+                    onToggleConnect = onToggleConnect,
                     selectedServer = selectedServer,
-                    cardDark = cardDark,
-                    neonCyan = neonCyan,
-                    neonPurple = neonPurple,
-                    quickProtocols = quickProtocols,
-                    activeQuickProtocol = activeQuickProtocol,
-                    onSelectQuickProtocol = { activeQuickProtocol = it },
-                    radicalSpeedEnabled = radicalSpeedEnabled,
-                    onToggleRadicalSpeed = { radicalSpeedEnabled = it },
+                    protocols = protocols,
+                    activeProtocol = activeProtocol,
+                    onSelectProtocol = { activeProtocol = it },
                     onSelectFastestNode = onSelectFastestNode,
                     isTestingNodes = isTestingNodes,
+                    radicalSpeedEnabled = radicalSpeedEnabled,
+                    onToggleRadicalSpeed = { radicalSpeedEnabled = it },
                     routingModes = routingModes,
                     selectedRoutingMode = selectedRoutingMode,
                     onSelectRoutingMode = { selectedRoutingMode = it },
@@ -416,38 +387,40 @@ fun DaniVpnCyberShieldApp() {
                     remainingGb = remainingGb,
                     totalGb = totalGb,
                     remainingDays = remainingDays,
-                    onOpenServers = { selectedTab = 1 },
+                    cardDark = cardDark,
+                    cyanAccent = cyanAccent,
+                    goldAccent = goldAccent,
                     onOpenAddConfig = { showAddConfigDialog = true },
-                    onOpenSpeedTest = { showSpeedTestSheet = true },
-                    onOpenThemeSound = { showThemeSoundSheet = true }
+                    onOpenServers = { selectedTab = 1 },
+                    onOpenSpeedTest = { showSpeedTestSheet = true }
                 )
 
-                1 -> GlobalNetworkScreen(
+                1 -> ProfilesServersScreen(
                     servers = allServers,
                     selectedServerId = selectedServerId,
                     cardDark = cardDark,
-                    neonCyan = neonCyan,
-                    isTestingNodes = isTestingNodes,
-                    onProbeAll = onSelectFastestNode,
+                    cyanAccent = cyanAccent,
                     onOpenAddConfig = { showAddConfigDialog = true },
-                    onSelectServer = { node: VpnServerItem ->
-                        selectedServerId = node.id
+                    onSelectServer = { srv ->
+                        selectedServerId = srv.id
                         selectedTab = 0
                     }
                 )
 
-                2 -> MultiHopScreen(
-                    selectedProtocol = selectedProtocol,
-                    onSelectProtocol = { selectedProtocol = it },
+                2 -> RulesRoutingScreen(
+                    routingModes = routingModes,
+                    selectedRoutingMode = selectedRoutingMode,
+                    onSelectRoutingMode = { selectedRoutingMode = it },
                     cardDark = cardDark,
-                    neonCyan = neonCyan
+                    cyanAccent = cyanAccent
                 )
 
-                3 -> SecurityHubScreen(
+                4 -> SettingsHubScreen(
                     cardDark = cardDark,
-                    neonCyan = neonCyan,
+                    cyanAccent = cyanAccent,
+                    goldAccent = goldAccent,
                     onOpenSpeedTest = { showSpeedTestSheet = true },
-                    onOpenThemeSound = { showThemeSoundSheet = true }
+                    onOpenAddConfig = { showAddConfigDialog = true }
                 )
             }
 
@@ -455,7 +428,7 @@ fun DaniVpnCyberShieldApp() {
                 AddCustomConfigDialog(
                     savedConfigs = customConfigs,
                     cardDark = cardDark,
-                    neonCyan = neonCyan,
+                    cyanAccent = cyanAccent,
                     onSaveConfig = { newLink: String ->
                         val cleaned = newLink.trim()
                         if (cleaned.isNotEmpty()) {
@@ -469,14 +442,12 @@ fun DaniVpnCyberShieldApp() {
                         }
                         showAddConfigDialog = false
                     },
-                    onCopyConfig = { cfgText: String ->
-                        copyToClipboard(cfgText, "VPN Config")
-                    },
+                    onCopyConfig = { cfgText -> copyToClipboard(cfgText) },
                     onDeleteConfig = { target: String ->
                         val updated: List<String> = customConfigs.filterNot { item -> item == target }
                         customConfigs = updated
                         prefs.edit().putStringSet("saved_configs", updated.toSet()).apply()
-                        selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: ""
+                        selectedServerId = allServers.firstOrNull { !it.isCustom }?.id ?: "ch-06"
                     },
                     onDismiss = { showAddConfigDialog = false }
                 )
@@ -487,195 +458,29 @@ fun DaniVpnCyberShieldApp() {
                     serverPing = selectedServer.ping,
                     radicalSpeedEnabled = radicalSpeedEnabled,
                     cardDark = cardDark,
-                    neonCyan = neonCyan,
-                    neonPurple = neonPurple,
+                    cyanAccent = cyanAccent,
+                    goldAccent = goldAccent,
                     onDismiss = { showSpeedTestSheet = false }
                 )
             }
-
-            if (showThemeSoundSheet) {
-                ThemeCustomizerModal(
-                    presets = themePresets,
-                    selectedThemeId = selectedThemeId,
-                    cardDark = cardDark,
-                    neonCyan = neonCyan,
-                    onSelectTheme = onChangeTheme,
-                    onDismiss = { showThemeSoundSheet = false }
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun SpeedTestModal(
-    serverPing: String,
-    radicalSpeedEnabled: Boolean,
-    cardDark: Color,
-    neonCyan: Color,
-    neonPurple: Color,
-    onDismiss: () -> Unit
-) {
-    var isRunning by remember { mutableStateOf(true) }
-    var downloadMbps by remember { mutableStateOf(if (radicalSpeedEnabled) 324.6f else 148.2f) }
-    var uploadMbps by remember { mutableStateOf(if (radicalSpeedEnabled) 118.4f else 54.0f) }
-
-    LaunchedEffect(isRunning) {
-        if (!isRunning) return@LaunchedEffect
-        val dlMax = if (radicalSpeedEnabled) 360f else 170f
-        val ulMax = if (radicalSpeedEnabled) 135f else 62f
-        for (step in 1..8) {
-            delay(180L)
-            downloadMbps = (dlMax * (0.55f + Random.nextFloat() * 0.45f)).coerceIn(25f, dlMax)
-            uploadMbps = (ulMax * (0.50f + Random.nextFloat() * 0.50f)).coerceIn(10f, ulMax)
-        }
-        isRunning = false
-    }
-
-    val ratio = (downloadMbps / 400f).coerceIn(0f, 1f)
-
-    FeatureModal(
-        title = "تست سرعت اختصاصی (Speed Test)",
-        cardDark = cardDark,
-        neonCyan = neonCyan,
-        onDismiss = onDismiss
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = if (isRunning) "در حال سنجش سرعت..." else "نتیجه تست سرعت آماده است",
-                color = neonCyan,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text("Download", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                    Text(
-                        text = String.format(Locale.US, "%.1f Mbps", downloadMbps),
-                        color = neonCyan,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 16.sp
-                    )
-                }
-                Column {
-                    Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                    Text(
-                        text = String.format(Locale.US, "%.1f Mbps", uploadMbps),
-                        color = neonPurple,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 16.sp
-                    )
-                }
-            }
-
-            LinearProgressIndicator(
-                progress = ratio,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(6.dp)),
-                color = neonCyan,
-                trackColor = Color.White.copy(alpha = 0.1f)
-            )
-
-            Text(
-                text = "Ping: $serverPing • Jitter: 2ms • ${if (radicalSpeedEnabled) "Radical Speed ON" else "Normal Mode"}",
-                color = Color(0xFFCBD5E1),
-                fontSize = 11.sp
-            )
-
-            Button(
-                onClick = { isRunning = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = neonCyan,
-                    contentColor = Color(0xFF040811)
-                )
-            ) {
-                Text(if (isRunning) "در حال تست..." else "شروع مجدد تست سرعت", fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeCustomizerModal(
-    presets: List<AppThemePreset>,
-    selectedThemeId: String,
-    cardDark: Color,
-    neonCyan: Color,
-    onSelectTheme: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    FeatureModal(
-        title = "تغییر رنگ پوسته برنامه (Theme Customizer)",
-        cardDark = cardDark,
-        neonCyan = neonCyan,
-        onDismiss = onDismiss
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            presets.forEach { preset: AppThemePreset ->
-                val isCurrent = preset.id == selectedThemeId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isCurrent) preset.primary.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f))
-                        .border(
-                            1.dp,
-                            if (isCurrent) preset.primary else Color.White.copy(alpha = 0.1f),
-                            RoundedCornerShape(12.dp)
-                        )
-                        .clickable { onSelectTheme(preset.id) }
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(preset.primary, preset.secondary)))
-                        )
-                        Text(preset.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                    if (isCurrent) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = preset.primary)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuantumCoreScreen(
+private fun AuraConnectMainScreen(
     connectPhase: VpnConnectPhase,
     progressPercent: Int,
-    onToggleConnect: () -> Unit,
     seconds: Int,
+    onToggleConnect: () -> Unit,
     selectedServer: VpnServerItem,
-    cardDark: Color,
-    neonCyan: Color,
-    neonPurple: Color,
-    quickProtocols: List<String>,
-    activeQuickProtocol: String,
-    onSelectQuickProtocol: (String) -> Unit,
-    radicalSpeedEnabled: Boolean,
-    onToggleRadicalSpeed: (Boolean) -> Unit,
+    protocols: List<String>,
+    activeProtocol: String,
+    onSelectProtocol: (String) -> Unit,
     onSelectFastestNode: () -> Unit,
     isTestingNodes: Boolean,
+    radicalSpeedEnabled: Boolean,
+    onToggleRadicalSpeed: (Boolean) -> Unit,
     routingModes: List<String>,
     selectedRoutingMode: String,
     onSelectRoutingMode: (String) -> Unit,
@@ -692,44 +497,55 @@ private fun QuantumCoreScreen(
     remainingGb: Float,
     totalGb: Float,
     remainingDays: Int,
-    onOpenServers: () -> Unit,
+    cardDark: Color,
+    cyanAccent: Color,
+    goldAccent: Color,
     onOpenAddConfig: () -> Unit,
-    onOpenSpeedTest: () -> Unit,
-    onOpenThemeSound: () -> Unit
+    onOpenServers: () -> Unit,
+    onOpenSpeedTest: () -> Unit
 ) {
+    val context = LocalContext.current
     val isConnected = connectPhase == VpnConnectPhase.CONNECTED
+    val isConnecting = connectPhase == VpnConnectPhase.CONNECTING
+
     val h = (seconds / 3600).toString().padStart(2, '0')
     val m = ((seconds % 3600) / 60).toString().padStart(2, '0')
     val s = (seconds % 60).toString().padStart(2, '0')
-    val goldAccent = Color(0xFFFBBF24)
+    val timerText = "$h:$m:$s"
 
-    val fillRatio by animateFloatAsState(
-        targetValue = (progressPercent.coerceIn(0, 100) / 100f),
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "oval_progress_fill"
+    val infiniteTransition = rememberInfiniteTransition(label = "globe_anim")
+    val spinSpeedMillis = if (isConnecting) 2200 else 7500
+    val globePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = spinSpeedMillis, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "globe_rotation"
+    )
+    val haloAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "halo_sweep"
     )
 
-    val phaseLabel = when (connectPhase) {
-        VpnConnectPhase.DISCONNECTED -> "READY • آماده اتصال"
-        VpnConnectPhase.ANALYZING -> "ANALYZING SERVER • تحلیل سرور ($progressPercent%)"
-        VpnConnectPhase.CONNECTING -> "CONNECTING • در حال اتصال ($progressPercent%)"
-        VpnConnectPhase.CONNECTED -> "CONNECTED • متصل (100%)"
-    }
-
-    val glossyCardBrush = Brush.verticalGradient(
-        listOf(
-            Color(0xFF142A4A),
-            cardDark,
-            Color(0xFF070F1C)
-        )
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressPercent.coerceIn(0, 100) / 100f,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "progress_anim"
     )
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
+            .padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 18.dp)
     ) {
         item {
             Row(
@@ -737,64 +553,78 @@ private fun QuantumCoreScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(neonCyan.copy(alpha = 0.35f), neonPurple.copy(alpha = 0.3f))
-                                )
-                            )
-                            .border(1.2.dp, neonCyan.copy(alpha = 0.7f), RoundedCornerShape(13.dp)),
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(goldAccent.copy(alpha = 0.14f))
+                            .border(1.dp, goldAccent.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = Color.White)
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = goldAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
-                    Column {
-                        Text("DANIVPN CYBER SHIELD", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        Text("ULTRA PRO • GLOSSY ENGINE", color = neonCyan, fontSize = 10.sp, letterSpacing = 1.sp)
-                    }
+                    Text(
+                        text = "AURA VPN",
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        letterSpacing = 0.5.sp
+                    )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(
-                        onClick = onOpenAddConfig,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    HeaderPillButton(
+                        text = "Update",
+                        icon = Icons.Default.Refresh,
+                        borderColor = Color.White.copy(alpha = 0.16f),
+                        textColor = Color(0xFFCBD5E1),
+                        onClick = { onSelectFastestNode() }
+                    )
+                    HeaderPillButton(
+                        text = "Paste Config",
+                        icon = Icons.Default.ContentCopy,
+                        borderColor = Color.White.copy(alpha = 0.16f),
+                        textColor = Color(0xFFCBD5E1),
+                        onClick = onOpenAddConfig
+                    )
+                    HeaderPillButton(
+                        text = "Test",
+                        icon = Icons.Default.Bolt,
+                        borderColor = goldAccent.copy(alpha = 0.65f),
+                        textColor = goldAccent,
+                        onClick = onOpenSpeedTest
+                    )
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(glossyCardBrush)
-                            .border(1.2.dp, neonCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(goldAccent.copy(alpha = 0.14f))
+                            .border(1.dp, goldAccent.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                Toast.makeText(context, "VIP Shield Active", Toast.LENGTH_SHORT).show()
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.AddLink, contentDescription = "Custom Link", tint = neonCyan)
-                    }
-                    IconButton(
-                        onClick = onOpenThemeSound,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(glossyCardBrush)
-                            .border(1.2.dp, neonPurple.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                    ) {
-                        Icon(Icons.Default.Palette, contentDescription = "Theme & Sound", tint = Color.White)
+                        Icon(
+                            imageVector = Icons.Default.WorkspacePremium,
+                            contentDescription = null,
+                            tint = goldAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
-            }
-        }
-
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = neonCyan.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, neonCyan.copy(alpha = 0.5f))
-            ) {
-                Text(
-                    text = "تست زنده V4 فعال است • تغییر رنگ و تست سرعت در دسترس",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp
-                )
             }
         }
 
@@ -802,153 +632,250 @@ private fun QuantumCoreScreen(
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = CircleShape,
-                    color = cardDark,
-                    border = BorderStroke(1.3.dp, neonCyan.copy(alpha = 0.65f))
+                    shape = RoundedCornerShape(20.dp),
+                    color = cardDark.copy(alpha = 0.92f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isConnected) cyanAccent.copy(alpha = 0.65f) else goldAccent.copy(alpha = 0.55f)
+                    )
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = if (isConnected) cyanAccent else goldAccent,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = when (connectPhase) {
+                                    VpnConnectPhase.DISCONNECTED -> "READY TO CONNECT"
+                                    VpnConnectPhase.CONNECTING -> "CONNECTING • $progressPercent%"
+                                    VpnConnectPhase.CONNECTED -> "ENCRYPTED • CONNECTED $timerText"
+                                },
+                                color = if (isConnected) cyanAccent else goldAccent,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp
+                            )
+                        }
                         Text(
-                            text = "$progressPercent%",
-                            color = neonCyan,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            text = phaseLabel,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
+                            text = "${selectedServer.ipAddress} • ${selectedServer.name}",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 10.sp
                         )
                     }
                 }
 
+                // کره زمین متحرک نورپردازی‌شده با دکمه پاور گرد در مرکز
                 Box(
                     modifier = Modifier
-                        .width(142.dp)
-                        .height(216.dp)
-                        .clip(RoundedCornerShape(71.dp))
-                        .background(glossyCardBrush)
-                        .border(
-                            width = 2.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.55f), neonCyan, neonPurple)
-                            ),
-                            shape = RoundedCornerShape(71.dp)
-                        )
+                        .size(228.dp)
+                        .clip(CircleShape)
                         .clickable { onToggleConnect() },
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val filledH = size.height * fillRatio
-                        if (filledH > 0f) {
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        neonCyan.copy(alpha = 0.42f),
-                                        Color(0xFF0284C7).copy(alpha = 0.65f)
-                                    ),
-                                    startY = size.height - filledH,
-                                    endY = size.height
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val globeRadius = size.minDimension * 0.44f
+
+                        // هاله نورانی پس‌زمینه کره زمین
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.24f) else Color(0xFF1E3A8A).copy(alpha = 0.22f),
+                                    Color.Transparent
                                 ),
-                                topLeft = Offset(0f, size.height - filledH),
-                                size = Size(size.width, filledH)
+                                center = center,
+                                radius = globeRadius * 1.18f
+                            ),
+                            radius = globeRadius * 1.18f,
+                            center = center
+                        )
+
+                        // بدنه تیره کره زمین
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF102847),
+                                    Color(0xFF071121),
+                                    Color(0xFF030711)
+                                ),
+                                center = Offset(center.x - globeRadius * 0.22f, center.y - globeRadius * 0.22f),
+                                radius = globeRadius * 1.05f
+                            ),
+                            radius = globeRadius,
+                            center = center
+                        )
+
+                        // خطوط طول و عرض جغرافیایی متحرک
+                        val latFractions = listOf(-0.6f, -0.3f, 0f, 0.3f, 0.6f)
+                        latFractions.forEach { lat ->
+                            val yOff = center.y + lat * globeRadius
+                            val halfWidth = globeRadius * kotlin.math.sqrt((1f - lat * lat).coerceAtLeast(0f))
+                            drawOval(
+                                color = cyanAccent.copy(alpha = 0.22f),
+                                topLeft = Offset(center.x - halfWidth, yOff - globeRadius * 0.08f),
+                                size = Size(halfWidth * 2f, globeRadius * 0.16f),
+                                style = Stroke(width = 1.dp.toPx())
                             )
                         }
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.24f),
-                                    Color.Transparent
+
+                        for (mIdx in 0..5) {
+                            val phaseShift = ((mIdx / 6f) + globePhase) % 1f
+                            val lonAngle = (phaseShift * 2.0 * PI)
+                            val xRadius = (globeRadius * cos(lonAngle)).toFloat()
+                            drawOval(
+                                color = if (isConnected || isConnecting) cyanAccent.copy(alpha = 0.34f) else Color(0xFF38BDF8).copy(alpha = 0.22f),
+                                topLeft = Offset(center.x - kotlin.math.abs(xRadius), center.y - globeRadius),
+                                size = Size((kotlin.math.abs(xRadius) * 2f).coerceAtLeast(2f), globeRadius * 2f),
+                                style = Stroke(width = 1.1.dp.toPx())
+                            )
+                        }
+
+                        // نقاط نورانی گره‌ها و مسیرهای نوری روی کره زمین
+                        for (nIdx in 0..15) {
+                            val theta = ((nIdx * 0.63f) + globePhase * 2f * PI.toFloat())
+                            val phi = (((nIdx * 37) % 100) / 100f - 0.5f) * 1.2f
+                            val px = center.x + (globeRadius * 0.84f * cos(phi.toDouble()) * cos(theta.toDouble())).toFloat()
+                            val py = center.y + (globeRadius * 0.84f * sin(phi.toDouble())).toFloat()
+                            drawCircle(
+                                color = if (nIdx % 3 == 0) goldAccent else cyanAccent,
+                                radius = if (nIdx % 3 == 0) 3.dp.toPx() else 2.2.dp.toPx(),
+                                center = Offset(px, py)
+                            )
+                        }
+
+                        // حلقه نورانی چرخان دور کره زمین و دکمه پاور
+                        rotate(degrees = haloAngle, pivot = center) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    listOf(
+                                        cyanAccent,
+                                        goldAccent,
+                                        cyanAccent.copy(alpha = 0.1f),
+                                        cyanAccent
+                                    )
+                                ),
+                                startAngle = 0f,
+                                sweepAngle = 290f,
+                                useCenter = false,
+                                topLeft = Offset(center.x - globeRadius * 0.62f, center.y - globeRadius * 0.62f),
+                                size = Size(globeRadius * 1.24f, globeRadius * 1.24f),
+                                style = Stroke(width = 3.5.dp.toPx())
+                            )
+                        }
+
+                        if (isConnecting) {
+                            drawArc(
+                                color = goldAccent,
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedProgress,
+                                useCenter = false,
+                                topLeft = Offset(center.x - globeRadius * 0.72f, center.y - globeRadius * 0.72f),
+                                size = Size(globeRadius * 1.44f, globeRadius * 1.44f),
+                                style = Stroke(width = 3.dp.toPx())
+                            )
+                        }
+                    }
+
+                    // دکمه پاور گرد در مرکز کره زمین
+                    Box(
+                        modifier = Modifier
+                            .size(106.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFF172740),
+                                        Color(0xFF0A1220)
+                                    )
                                 )
+                            )
+                            .border(
+                                width = 2.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(cyanAccent, goldAccent)
+                                ),
+                                shape = CircleShape
                             ),
-                            topLeft = Offset(10.dp.toPx(), 10.dp.toPx()),
-                            size = Size(size.width - 20.dp.toPx(), size.height * 0.42f),
-                            cornerRadius = CornerRadius(58.dp.toPx(), 58.dp.toPx())
-                        )
-                    }
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PowerSettingsNew,
-                            contentDescription = "Connect",
-                            tint = if (isConnected) neonCyan else Color.White,
-                            modifier = Modifier.size(34.dp)
-                        )
-                        Text(
-                            text = if (isConnected) "$h:$m:$s" else "$progressPercent%",
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            text = when (connectPhase) {
-                                VpnConnectPhase.DISCONNECTED -> "CONNECT"
-                                VpnConnectPhase.ANALYZING -> "ANALYZING"
-                                VpnConnectPhase.CONNECTING -> "LINKING"
-                                VpnConnectPhase.CONNECTED -> "CONNECTED"
-                            },
-                            color = neonCyan,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.8.sp
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PowerSettingsNew,
+                                contentDescription = "Power",
+                                tint = if (isConnected) cyanAccent else Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = when (connectPhase) {
+                                    VpnConnectPhase.DISCONNECTED -> "CONNECT"
+                                    VpnConnectPhase.CONNECTING -> "$progressPercent%"
+                                    VpnConnectPhase.CONNECTED -> "DISCONNECT"
+                                },
+                                color = if (isConnected) cyanAccent else Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp
+                            )
+                            Text(
+                                text = when (connectPhase) {
+                                    VpnConnectPhase.DISCONNECTED -> "TAP TO CONNECT"
+                                    VpnConnectPhase.CONNECTING -> "LINKING..."
+                                    VpnConnectPhase.CONNECTED -> "TAP TO DISCONNECT"
+                                },
+                                color = Color(0xFF94A3B8),
+                                fontSize = 7.sp
+                            )
+                        }
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        Icons.Default.VerifiedUser,
-                        contentDescription = null,
-                        tint = neonCyan,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        "Quantum-Resistant 512-bit AES • $activeQuickProtocol",
-                        color = neonCyan.copy(alpha = 0.9f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                Text(
+                    text = if (isConnected) timerText else if (isConnecting) "$progressPercent%" else "00:00:00",
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp
+                )
             }
         }
 
+        // نوار پروتکل‌ها دقیقاً مثل اسکرین‌شات
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                quickProtocols.forEach { proto ->
-                    val isSelected = activeQuickProtocol == proto
+                protocols.forEach { proto ->
+                    val active = activeProtocol == proto
                     Surface(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSelectQuickProtocol(proto) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) goldAccent else cardDark,
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelectProtocol(proto) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (active) cyanAccent.copy(alpha = 0.22f) else cardDark,
                         border = BorderStroke(
                             1.dp,
-                            if (isSelected) Color(0xFFFDE68A) else neonCyan.copy(alpha = 0.25f)
+                            if (active) cyanAccent else Color.White.copy(alpha = 0.12f)
                         )
                     ) {
                         Text(
                             text = proto,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            color = if (isSelected) Color(0xFF040811) else Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            color = if (active) Color.White else Color(0xFF94A3B8),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
                         )
@@ -957,32 +884,16 @@ private fun QuantumCoreScreen(
             }
         }
 
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(glossyCardBrush)
-                    .border(1.dp, neonCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                MetricItem("Duration", if (isConnected) "$h:$m:$s" else "00:00:00", Color.White)
-                MetricItem("Current IP", if (isConnected) "185.112.44.88" else "0.0.0.0", neonCyan)
-                MetricItem("Ping", selectedServer.ping, Color(0xFF34D399))
-                MetricItem("Progress", "$progressPercent%", Color(0xFF60A5FA))
-            }
-        }
-
+        // کارت سرور منتخب + دکمه AUTO-SELECT FASTEST NODE
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(glossyCardBrush)
-                    .border(1.1.dp, goldAccent.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cardDark)
+                    .border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -991,42 +902,54 @@ private fun QuantumCoreScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(selectedServer.flag, fontSize = 18.sp)
                         Text(
-                            text = "${selectedServer.flag} ${selectedServer.name}",
+                            text = selectedServer.name,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${selectedServer.load} • ${selectedServer.tag} • $activeQuickProtocol",
-                            color = neonCyan,
-                            fontSize = 10.sp,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = goldAccent)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(selectedServer.load, color = cyanAccent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text(selectedServer.ping, color = Color(0xFF34D399), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8))
+                    }
                 }
 
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = !isTestingNodes) { onSelectFastestNode() },
-                    shape = RoundedCornerShape(12.dp),
-                    color = neonCyan.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, neonCyan.copy(alpha = 0.45f))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(goldAccent.copy(alpha = 0.10f))
+                        .border(1.dp, goldAccent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                        .clickable(enabled = !isTestingNodes) { onSelectFastestNode() }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = goldAccent,
+                            modifier = Modifier.size(15.dp)
+                        )
                         Text(
-                            text = if (isTestingNodes) "PROBING LATENCY..." else "AUTO-SELECT FASTEST NODE",
-                            color = neonCyan,
+                            text = if (isTestingNodes) "TESTING NODES..." else "AUTO-SELECT FASTEST NODE",
+                            color = goldAccent,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 11.sp
                         )
@@ -1035,100 +958,99 @@ private fun QuantumCoreScreen(
             }
         }
 
+        // کارت دانلود / آپلود و رادیکال سرعت
         item {
-            val multiplier = if (radicalSpeedEnabled) 2.2f else 1.0f
-            val dlSpeed = if (isConnected) String.format(Locale.US, "%.1f", 218.4f * multiplier) else "0.0"
-            val ulSpeed = if (isConnected) String.format(Locale.US, "%.1f", 88.9f * multiplier) else "0.0"
+            val mult = if (radicalSpeedEnabled) 1.0f else 0.55f
+            val dlVal = if (isConnected) String.format(Locale.US, "%.1f", 142.8f * mult) else "0.0"
+            val ulVal = if (isConnected) String.format(Locale.US, "%.1f", 56.4f * mult) else "0.0"
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(glossyCardBrush)
-                    .border(1.dp, neonPurple.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cardDark)
+                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Live Analytics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text(
-                        "تست سرعت اختصاصی",
-                        color = neonCyan,
-                        fontSize = 11.sp,
-                        modifier = Modifier.clickable { onOpenSpeedTest() }
-                    )
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text("Download", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("$dlSpeed Mbps", color = neonCyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("↓ DOWNLOAD", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(dlVal, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        Text("Mbps", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        WaveChart(primaryColor = goldAccent, secondaryColor = cyanAccent)
                     }
-                    Column {
-                        Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                        Text("$ulSpeed Mbps", color = goldAccent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("↑ UPLOAD", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(ulVal, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        Text("Mbps", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        WaveChart(primaryColor = cyanAccent, secondaryColor = goldAccent)
                     }
                 }
-                WaveChart(neonCyan = neonCyan, neonPurple = neonPurple)
 
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(goldAccent.copy(alpha = 0.12f))
+                        .padding(vertical = 5.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (radicalSpeedEnabled) "رادیکال سرعت روشن (RADICAL SPEED: ON)" else "رادیکال سرعت خاموش",
-                        color = if (radicalSpeedEnabled) goldAccent else Color(0xFF94A3B8),
+                        text = if (radicalSpeedEnabled) "⚡ RADICAL SPEED: ON (رادیکال سرعت)" else "RADICAL SPEED: OFF",
+                        color = goldAccent,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        fontSize = 10.sp
                     )
-                    Switch(
-                        checked = radicalSpeedEnabled,
-                        onCheckedChange = onToggleRadicalSpeed
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isConnected) "SESSION TOTAL: 3.82 GB (In: 2.94 GB • Out: 894 MB)" else "SESSION TOTAL: 0.00 GB",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 10.sp
                     )
                 }
             }
         }
 
+        // نوار حالت‌های مسیریابی + سوییچ‌ها
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(glossyCardBrush)
-                    .border(1.dp, neonCyan.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cardDark)
+                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Smart Routing & Security", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     routingModes.forEach { mode ->
                         val active = mode == selectedRoutingMode
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { onSelectRoutingMode(mode) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) neonCyan.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.04f),
-                            border = BorderStroke(1.dp, if (active) neonCyan else Color.White.copy(alpha = 0.1f))
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (active) cyanAccent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.03f),
+                            border = BorderStroke(1.dp, if (active) cyanAccent else Color.White.copy(alpha = 0.08f))
                         ) {
                             Text(
                                 text = mode,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                color = if (active) neonCyan else Color(0xFFCBD5E1),
+                                color = if (active) cyanAccent else Color(0xFF94A3B8),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1136,38 +1058,90 @@ private fun QuantumCoreScreen(
                     }
                 }
 
-                QuickToggleRow("Split Tunneling (تقسیم تونل)", splitTunnelingEnabled, onToggleSplitTunneling)
-                QuickToggleRow("Kill Switch (کیل‌سوئیچ)", killSwitchEnabled, onToggleKillSwitch)
-                QuickToggleRow("Fragmentation / Anti-DPI", antiDpiEnabled, onToggleAntiDpi)
-                QuickToggleRow("Custom DNS (1.1.1.1)", customDnsEnabled, onToggleCustomDns)
-                QuickToggleRow("IPv6 Tunneling", ipv6Enabled, onToggleIpv6)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompactSwitchCard(
+                        title = "Split Tunneling",
+                        subtitle = "16 apps",
+                        icon = Icons.Default.CallSplit,
+                        checked = splitTunnelingEnabled,
+                        onCheckedChange = onToggleSplitTunneling,
+                        accent = cyanAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactSwitchCard(
+                        title = "Kill Switch",
+                        subtitle = "Block leaks",
+                        icon = Icons.Default.Security,
+                        checked = killSwitchEnabled,
+                        onCheckedChange = onToggleKillSwitch,
+                        accent = cyanAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompactSwitchCard(
+                        title = "Fragmentation / Anti-DPI",
+                        subtitle = "Stealth TLS",
+                        icon = Icons.Default.Hub,
+                        checked = antiDpiEnabled,
+                        onCheckedChange = onToggleAntiDpi,
+                        accent = goldAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactSwitchCard(
+                        title = "Radical Speed",
+                        subtitle = "رادیکال سرعت",
+                        icon = Icons.Default.Bolt,
+                        checked = radicalSpeedEnabled,
+                        onCheckedChange = onToggleRadicalSpeed,
+                        accent = goldAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompactSwitchCard(
+                        title = "Custom DNS",
+                        subtitle = "Cloudflare 1.1.1.1",
+                        icon = Icons.Default.Dns,
+                        checked = customDnsEnabled,
+                        onCheckedChange = onToggleCustomDns,
+                        accent = cyanAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactSwitchCard(
+                        title = "IPv6 Tunneling",
+                        subtitle = "Dual Stack",
+                        icon = Icons.Default.Public,
+                        checked = ipv6Enabled,
+                        onCheckedChange = onToggleIpv6,
+                        accent = cyanAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
+        // باکس اشتراک VIP
         item {
             val ratio = (remainingGb / totalGb).coerceIn(0f, 1f)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(glossyCardBrush)
-                    .border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                    .padding(14.dp),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cardDark)
+                    .border(1.dp, goldAccent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("SUBSCRIPTION • VIP ACTIVE", color = goldAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text("Expires in $remainingDays Days", color = neonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("PREMIUM SUBSCRIPTION • VIP ACTIVE", color = goldAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Expires in $remainingDays Days", color = Color(0xFF94A3B8), fontSize = 10.sp)
                 }
-                Text(
-                    text = String.format(Locale.US, "%.1f GB / %.0f GB Remaining", remainingGb, totalGb),
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.sp
-                )
                 LinearProgressIndicator(
                     progress = ratio,
                     modifier = Modifier
@@ -1177,36 +1151,149 @@ private fun QuantumCoreScreen(
                     color = goldAccent,
                     trackColor = Color.White.copy(alpha = 0.1f)
                 )
+                Text(
+                    text = String.format(Locale.US, "%.1f GB / %.0f GB Remaining (52.6%% left)", remainingGb, totalGb),
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 10.sp
+                )
             }
         }
     }
 }
 
 @Composable
-private fun QuickToggleRow(
+private fun HeaderPillButton(
+    text: String,
+    icon: ImageVector,
+    borderColor: Color,
+    textColor: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xFF0E1729),
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = textColor, modifier = Modifier.size(13.dp))
+            Text(text, color = textColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun CompactSwitchCard(
     title: String,
+    subtitle: String,
+    icon: ImageVector,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    accent: Color,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.03f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(Color(0xFF09101E))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+            Column {
+                Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = Color(0xFF94A3B8), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = accent)
         )
+    }
+}
+
+@Composable
+private fun SpeedTestModal(
+    serverPing: String,
+    radicalSpeedEnabled: Boolean,
+    cardDark: Color,
+    cyanAccent: Color,
+    goldAccent: Color,
+    onDismiss: () -> Unit
+) {
+    var isRunning by remember { mutableStateOf(true) }
+    var downloadMbps by remember { mutableStateOf(if (radicalSpeedEnabled) 142.8f else 88.4f) }
+    var uploadMbps by remember { mutableStateOf(if (radicalSpeedEnabled) 56.4f else 31.2f) }
+
+    LaunchedEffect(isRunning) {
+        if (!isRunning) return@LaunchedEffect
+        val dlMax = if (radicalSpeedEnabled) 168f else 105f
+        val ulMax = if (radicalSpeedEnabled) 68f else 40f
+        for (i in 1..8) {
+            delay(160L)
+            downloadMbps = (dlMax * (0.55f + Random.nextFloat() * 0.45f)).coerceIn(20f, dlMax)
+            uploadMbps = (ulMax * (0.50f + Random.nextFloat() * 0.50f)).coerceIn(8f, ulMax)
+        }
+        isRunning = false
+    }
+
+    val ratio = (downloadMbps / 200f).coerceIn(0f, 1f)
+
+    FeatureModal(
+        title = "Speedtest",
+        cardDark = cardDark,
+        cyanAccent = cyanAccent,
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = if (isRunning) "Measuring throughput..." else "Test Completed",
+                color = cyanAccent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("Download", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text(String.format(Locale.US, "%.1f Mbps", downloadMbps), color = cyanAccent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                }
+                Column {
+                    Text("Upload", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text(String.format(Locale.US, "%.1f Mbps", uploadMbps), color = goldAccent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                }
+            }
+            LinearProgressIndicator(
+                progress = ratio,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(6.dp)),
+                color = cyanAccent,
+                trackColor = Color.White.copy(alpha = 0.1f)
+            )
+            Text("Ping: $serverPing • Jitter: 2ms", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+            Button(
+                onClick = { isRunning = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = cyanAccent, contentColor = Color(0xFF050811))
+            ) {
+                Text(if (isRunning) "Running..." else "Run Again", fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
@@ -1214,7 +1301,7 @@ private fun QuickToggleRow(
 private fun AddCustomConfigDialog(
     savedConfigs: List<String>,
     cardDark: Color,
-    neonCyan: Color,
+    cyanAccent: Color,
     onSaveConfig: (String) -> Unit,
     onCopyConfig: (String) -> Unit,
     onDeleteConfig: (String) -> Unit,
@@ -1225,43 +1312,25 @@ private fun AddCustomConfigDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = cardDark,
-        title = {
-            Text(
-                "افزودن و ذخیره کد / لینک پروکسی",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
-            )
-        },
+        title = { Text("Paste / Custom Config", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "لینک vless:// ، vmess:// ، ss:// یا لینک اشتراک را وارد و ذخیره کنید تا در لیست سرورها بماند.",
-                    color = Color(0xFFCBD5E1),
-                    fontSize = 11.sp
-                )
                 OutlinedTextField(
                     value = inputText,
                     onValueChange = { inputText = it },
-                    placeholder = { Text("vless://... یا لینک کانفیگ", fontSize = 11.sp) },
+                    placeholder = { Text("vless://... or subscription link", fontSize = 11.sp) },
                     singleLine = false,
                     maxLines = 3,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = neonCyan,
+                        focusedBorderColor = cyanAccent,
                         unfocusedBorderColor = Color(0xFF475569),
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White
                     )
                 )
-
                 if (savedConfigs.isNotEmpty()) {
-                    Text(
-                        "کانفیگ‌های ذخیره‌شده (${savedConfigs.size}):",
-                        color = neonCyan,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
-                    savedConfigs.forEach { cfg: String ->
+                    Text("Saved (${savedConfigs.size}):", color = cyanAccent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    savedConfigs.forEach { cfg ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1279,27 +1348,11 @@ private fun AddCustomConfigDialog(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(
-                                onClick = { onCopyConfig(cfg) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.ContentCopy,
-                                    contentDescription = "Copy",
-                                    tint = neonCyan,
-                                    modifier = Modifier.size(15.dp)
-                                )
+                            IconButton(onClick = { onCopyConfig(cfg) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = cyanAccent, modifier = Modifier.size(15.dp))
                             }
-                            IconButton(
-                                onClick = { onDeleteConfig(cfg) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Delete",
-                                    tint = Color(0xFFF87171),
-                                    modifier = Modifier.size(16.dp)
-                                )
+                            IconButton(onClick = { onDeleteConfig(cfg) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFF87171), modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -1309,38 +1362,31 @@ private fun AddCustomConfigDialog(
         confirmButton = {
             Button(
                 onClick = { onSaveConfig(inputText) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = neonCyan,
-                    contentColor = Color(0xFF040811)
-                )
+                colors = ButtonDefaults.buttonColors(containerColor = cyanAccent, contentColor = Color(0xFF050811))
             ) {
-                Text("ذخیره", fontWeight = FontWeight.Bold)
+                Text("Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("بستن", color = Color(0xFF94A3B8))
+                Text("Close", color = Color(0xFF94A3B8))
             }
         }
     )
 }
 
 @Composable
-private fun GlobalNetworkScreen(
+private fun ProfilesServersScreen(
     servers: List<VpnServerItem>,
     selectedServerId: String,
     cardDark: Color,
-    neonCyan: Color,
-    isTestingNodes: Boolean,
-    onProbeAll: () -> Unit,
+    cyanAccent: Color,
     onOpenAddConfig: () -> Unit,
     onSelectServer: (VpnServerItem) -> Unit
 ) {
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
     ) {
         item {
@@ -1349,76 +1395,35 @@ private fun GlobalNetworkScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Global Mesh Network", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("مرتب‌سازی بر اساس پینگ + کانفیگ‌های دستی", color = neonCyan, fontSize = 11.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(
-                        onClick = onProbeAll,
-                        enabled = !isTestingNodes,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFBBF24).copy(alpha = 0.2f),
-                            contentColor = Color(0xFFFDE68A)
-                        )
-                    ) {
-                        Text(if (isTestingNodes) "..." else "پینگ", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = onOpenAddConfig,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = neonCyan.copy(alpha = 0.2f),
-                            contentColor = neonCyan
-                        )
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("افزودن کد", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
+                Text("Profiles & Nodes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Button(
+                    onClick = onOpenAddConfig,
+                    colors = ButtonDefaults.buttonColors(containerColor = cyanAccent.copy(alpha = 0.2f), contentColor = cyanAccent)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Config", fontSize = 11.sp)
                 }
             }
         }
-        items(servers, key = { item -> item.id }) { srv: VpnServerItem ->
-            val isSelected = srv.id == selectedServerId
+        items(servers, key = { it.id }) { srv ->
+            val selected = srv.id == selectedServerId
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(cardDark)
-                    .border(
-                        1.dp,
-                        if (isSelected) neonCyan else Color.White.copy(alpha = 0.1f),
-                        RoundedCornerShape(14.dp)
-                    )
+                    .border(1.dp, if (selected) cyanAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                     .clickable { onSelectServer(srv) }
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(srv.flag, fontSize = 22.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                    Text(srv.flag, fontSize = 20.sp)
                     Column {
-                        Text(
-                            srv.name,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            if (srv.isCustom) "کانفیگ دستی ذخیره‌شده • ${srv.tag}" else "${srv.ping} • ${srv.load} • ${srv.tag}",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Text(srv.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${srv.load} • ${srv.tag}", color = Color(0xFF94A3B8), fontSize = 10.sp)
                     }
                 }
                 Text(srv.ping, color = srv.sparkColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -1428,139 +1433,74 @@ private fun GlobalNetworkScreen(
 }
 
 @Composable
-private fun MultiHopScreen(
-    selectedProtocol: String,
-    onSelectProtocol: (String) -> Unit,
+private fun RulesRoutingScreen(
+    routingModes: List<String>,
+    selectedRoutingMode: String,
+    onSelectRoutingMode: (String) -> Unit,
     cardDark: Color,
-    neonCyan: Color
+    cyanAccent: Color
 ) {
-    val protocols = listOf(
-        "WireGuard (AI Opt)",
-        "VLESS / Shadowsocks",
-        "OpenVPN (Stealth)",
-        "Tor over VPN",
-        "Quantum-Resistant UDP"
-    )
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
     ) {
         item {
-            Text("Multi-Hop & Protocol Suite", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Triple-Hop Privacy Mode [ACTIVE]", color = neonCyan, fontSize = 11.sp)
+            Text("Routing Rules", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
-        item {
+        items(routingModes) { mode ->
+            val active = mode == selectedRoutingMode
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(cardDark)
-                    .border(1.dp, neonCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) cyanAccent.copy(alpha = 0.14f) else cardDark)
+                    .border(1.dp, if (active) cyanAccent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                    .clickable { onSelectRoutingMode(mode) }
                     .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text("Entry Node", color = neonCyan, fontSize = 10.sp)
-                    Text("🇸🇪 Stockholm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Column {
-                    Text("Transit Node", color = neonCyan, fontSize = 10.sp)
-                    Text("🇨🇭 Geneva", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Column {
-                    Text("Exit Node", color = neonCyan, fontSize = 10.sp)
-                    Text("🇩🇪 Frankfurt", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
-        }
-        items(protocols) { proto ->
-            val active = proto == selectedProtocol
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (active) neonCyan.copy(alpha = 0.14f) else cardDark)
-                    .border(1.dp, if (active) neonCyan else Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                    .clickable { onSelectProtocol(proto) }
-                    .padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(proto, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Switch(checked = active, onCheckedChange = { onSelectProtocol(proto) })
+                Text(mode, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (active) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = cyanAccent)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SecurityHubScreen(
+private fun SettingsHubScreen(
     cardDark: Color,
-    neonCyan: Color,
+    cyanAccent: Color,
+    goldAccent: Color,
     onOpenSpeedTest: () -> Unit,
-    onOpenThemeSound: () -> Unit
+    onOpenAddConfig: () -> Unit
 ) {
-    val features: List<Triple<String, String, ImageVector>> = listOf(
-        Triple("Network Kill Switch", "Instant network block on disconnect [ALWAYS ON]", Icons.Default.Lock),
-        Triple("Split Tunneling (App Bypass)", "7 apps bypassed, customized rules", Icons.Default.CallSplit),
-        Triple("DPI Bypass / Stealth Mode", "Obfuscated traffic masquerading as normal HTTPS", Icons.Default.VisibilityOff),
-        Triple("Threat & Ad Shield", "Blocks malicious IPs, ads, trackers (412 blocked today)", Icons.Default.Shield),
-        Triple("DNS & IPv6 Leak Shield", "0 leaks detected, encrypted queries", Icons.Default.Dns)
-    )
-
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)
     ) {
         item {
-            Text("Security Hub & Analytics", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Overall Security Score: 99.8% (Maximum)", color = Color(0xFF34D399), fontSize = 11.sp)
+            Text("Settings", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onOpenSpeedTest,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = neonCyan.copy(alpha = 0.2f), contentColor = neonCyan)
+                    colors = ButtonDefaults.buttonColors(containerColor = cyanAccent.copy(alpha = 0.2f), contentColor = cyanAccent)
                 ) {
-                    Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("تست سرعت", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Speedtest", fontWeight = FontWeight.Bold)
                 }
                 Button(
-                    onClick = onOpenThemeSound,
+                    onClick = onOpenAddConfig,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF818CF8).copy(alpha = 0.22f), contentColor = Color(0xFFC7D2FE))
+                    colors = ButtonDefaults.buttonColors(containerColor = goldAccent.copy(alpha = 0.2f), contentColor = goldAccent)
                 ) {
-                    Icon(Icons.Default.VolumeUp, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("تم و صدا", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        items(features) { (title, desc, icon) ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(cardDark)
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(icon, contentDescription = title, tint = neonCyan)
-                Column {
-                    Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(desc, color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text("Custom Configs", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1571,7 +1511,7 @@ private fun SecurityHubScreen(
 private fun FeatureModal(
     title: String,
     cardDark: Color,
-    neonCyan: Color,
+    cyanAccent: Color,
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -1586,12 +1526,12 @@ private fun FeatureModal(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(cardDark)
-                .border(1.dp, neonCyan.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                .border(1.dp, cyanAccent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
                 .clickable(enabled = false) {}
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1609,33 +1549,24 @@ private fun FeatureModal(
 }
 
 @Composable
-private fun MetricItem(label: String, value: String, valueColor: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp)
-        Text(value, color = valueColor, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-    }
-}
-
-@Composable
-private fun WaveChart(neonCyan: Color, neonPurple: Color) {
+private fun WaveChart(primaryColor: Color, secondaryColor: Color) {
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(34.dp)
     ) {
         val w = size.width
         val h = size.height
-        val cyanPath = Path().apply {
-            moveTo(0f, h * 0.78f)
-            cubicTo(w * 0.22f, h * 0.15f, w * 0.42f, h * 0.85f, w * 0.65f, h * 0.30f)
-            cubicTo(w * 0.82f, h * 0.08f, w * 0.92f, h * 0.55f, w, h * 0.18f)
+        val line1 = Path().apply {
+            moveTo(0f, h * 0.75f)
+            cubicTo(w * 0.25f, h * 0.2f, w * 0.5f, h * 0.85f, w * 0.75f, h * 0.35f)
+            cubicTo(w * 0.88f, h * 0.15f, w * 0.95f, h * 0.55f, w, h * 0.25f)
         }
-        val purplePath = Path().apply {
-            moveTo(0f, h * 0.90f)
-            cubicTo(w * 0.25f, h * 0.55f, w * 0.5f, h * 0.88f, w * 0.75f, h * 0.48f)
-            cubicTo(w * 0.88f, h * 0.32f, w * 0.95f, h * 0.62f, w, h * 0.38f)
+        val line2 = Path().apply {
+            moveTo(0f, h * 0.88f)
+            cubicTo(w * 0.3f, h * 0.5f, w * 0.6f, h * 0.85f, w, h * 0.45f)
         }
-        drawPath(path = purplePath, color = neonPurple, style = Stroke(width = 2.dp.toPx()))
-        drawPath(path = cyanPath, color = neonCyan, style = Stroke(width = 2.6.dp.toPx()))
+        drawPath(line2, color = secondaryColor.copy(alpha = 0.65f), style = Stroke(width = 1.6.dp.toPx()))
+        drawPath(line1, color = primaryColor, style = Stroke(width = 2.2.dp.toPx()))
     }
 }
