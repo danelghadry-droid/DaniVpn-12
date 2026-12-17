@@ -180,8 +180,8 @@ fun DaniVpnCyberShieldApp() {
         mutableStateOf(loadedSet.toList().sorted())
     }
 
-    val pingOverridesState = remember { mutableStateOf>(emptyMap()) }
-    val pingOverrides: Map<String, String> = pingOverridesState.value
+    val pingOverridesMap = remember { mutableStateOf(mapOf<String, String>()) }
+    val pingOverrides: Map<String, String> = pingOverridesMap.value
 
     val defaultServers: List<VpnServerItem> = remember {
         listOf(
@@ -312,7 +312,7 @@ fun DaniVpnCyberShieldApp() {
             scope.launch {
                 isTestingNodes = true
                 val measured: Map<String, String> = probeServerLatencies(allServers)
-                pingOverridesState.value = pingOverridesState.value + measured
+                pingOverridesMap.value = pingOverridesMap.value + measured
                 val fastest = allServers.minByOrNull { node ->
                     val raw: String = measured[node.id] ?: node.ping
                     raw.replace("ms", "", ignoreCase = true).trim().toIntOrNull() ?: 999
